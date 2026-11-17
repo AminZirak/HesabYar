@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ContentView x:Class="HesabYar.App.Controls.SideCardView"
+             xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
+    <!-- BindingContext: SideCardViewModel (one half of the dashboard) -->
+    <Border Style="{StaticResource Card}">
+        <VerticalStackLayout Spacing="10">
+            <Label Text="{Binding Heading}" Style="{StaticResource Title}" />
+            <Label Text="{Binding CountsText}" Style="{StaticResource Caption}" />
+
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                <VerticalStackLayout Spacing="2">
+                    <Label Text="{Binding InvoicesLabel}" Style="{StaticResource Caption}" />
+                    <Label Text="{Binding InvoiceTotalText}" FontAttributes="Bold" />
+                </VerticalStackLayout>
+                <VerticalStackLayout Grid.Column="1" Spacing="2">
+                    <Label Text="{Binding PaymentsLabel}" Style="{StaticResource Caption}" />
+                    <Label Text="{Binding PaymentTotalText}" FontAttributes="Bold" />
+                </VerticalStackLayout>
+            </Grid>
+
+            <BoxView HeightRequest="1" Color="{StaticResource Border}" />
+
+            <Label Text="{Binding ChartTitle}" FontAttributes="Bold" />
+
+            <VerticalStackLayout Spacing="4">
+                <Grid ColumnDefinitions="*,Auto">
+                    <Label Text="بدهکار (ما بدهکاریم)" TextColor="{StaticResource Debt}" />
+                    <Label Grid.Column="1" Text="{Binding WeOweText}" TextColor="{StaticResource Debt}" FontAttributes="Bold" />
+                </Grid>
+                <ProgressBar Progress="{Binding WeOweFraction}" ProgressColor="{StaticResource Debt}" />
+                <Label Text="{Binding WeOweCountText}" Style="{StaticResource Caption}" />
+            </VerticalStackLayout>
+
+            <VerticalStackLayout Spacing="4">
+                <Grid ColumnDefinitions="*,Auto">
+                    <Label Text="طلبکار (ما طلبکاریم)" TextColor="{StaticResource Credit}" />
+                    <Label Grid.Column="1" Text="{Binding OwedToUsText}" TextColor="{StaticResource Credit}" FontAttributes="Bold" />
+                </Grid>
+                <ProgressBar Progress="{Binding OwedFraction}" ProgressColor="{StaticResource Credit}" />
+                <Label Text="{Binding OwedCountText}" Style="{StaticResource Caption}" />
+            </VerticalStackLayout>
+        </VerticalStackLayout>
+    </Border>
+</ContentView>

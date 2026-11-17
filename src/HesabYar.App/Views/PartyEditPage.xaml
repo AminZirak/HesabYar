@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<views:PageBase x:Class="HesabYar.App.Views.PartyEditPage"
+                xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+                xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+                xmlns:views="clr-namespace:HesabYar.App.Views"
+                xmlns:controls="clr-namespace:HesabYar.App.Controls"
+                Title="{Binding Title}">
+    <Grid>
+        <ScrollView>
+            <VerticalStackLayout Padding="16" Spacing="12" MaximumWidthRequest="700" HorizontalOptions="Fill">
+                <Label Text="نام و نام خانوادگی یا نام شرکت *" Style="{StaticResource Caption}" />
+                <Entry Text="{Binding Name}" Placeholder="الزامی" MaxLength="150" />
+
+                <Label Text="شماره موبایل" Style="{StaticResource Caption}" />
+                <Entry Text="{Binding Mobile}" Keyboard="Telephone" Placeholder="مثلاً ۰۹۱۲۱۲۳۴۵۶۷" MaxLength="11" />
+
+                <Label Text="شماره تلفن ثابت" Style="{StaticResource Caption}" />
+                <Entry Text="{Binding Phone}" Keyboard="Telephone" MaxLength="12" />
+
+                <Label Text="آدرس" Style="{StaticResource Caption}" />
+                <Editor Text="{Binding Address}" AutoSize="TextChanges" MinimumHeightRequest="70" />
+
+                <Label Text="کد ملی یا شناسه ملی" Style="{StaticResource Caption}" />
+                <Entry Text="{Binding NationalId}" Keyboard="Numeric" MaxLength="11" />
+
+                <Label Text="توضیحات" Style="{StaticResource Caption}" />
+                <Editor Text="{Binding Notes}" AutoSize="TextChanges" MinimumHeightRequest="70" />
+
+                <Label Text="{Binding ErrorText}" TextColor="{StaticResource Debt}"
+                       IsVisible="{Binding ErrorText, Converter={StaticResource HasText}}" />
+
+                <Grid ColumnDefinitions="2*,*" ColumnSpacing="10" Margin="0,6,0,0">
+                    <Button Text="ذخیره" Command="{Binding SaveCommand}" FontAttributes="Bold" />
+                    <Button Grid.Column="1" Text="انصراف" Command="{Binding CancelCommand}" Style="{StaticResource SecondaryButton}" />
+                </Grid>
+            </VerticalStackLayout>
+        </ScrollView>
+        <controls:ToastView />
+    </Grid>
+</views:PageBase>

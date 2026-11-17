@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<views:PageBase x:Class="HesabYar.App.Views.PartyListPage"
+                xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+                xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+                xmlns:views="clr-namespace:HesabYar.App.Views"
+                xmlns:controls="clr-namespace:HesabYar.App.Controls"
+                x:Name="Root"
+                Title="{Binding Title}">
+    <Grid RowDefinitions="Auto,*,Auto" Padding="12,8">
+        <VerticalStackLayout Spacing="6">
+            <SearchBar Placeholder="جست‌وجو بر اساس نام" Text="{Binding SearchText}" />
+            <HorizontalStackLayout Spacing="8">
+                <Switch IsToggled="{Binding ShowInactive}" VerticalOptions="Center" />
+                <Label Text="نمایش غیرفعال‌ها" Style="{StaticResource Caption}" VerticalOptions="Center" />
+            </HorizontalStackLayout>
+        </VerticalStackLayout>
+
+        <CollectionView Grid.Row="1" ItemsSource="{Binding Items}" SelectionMode="None">
+            <CollectionView.ItemsLayout>
+                <LinearItemsLayout Orientation="Vertical" ItemSpacing="8" />
+            </CollectionView.ItemsLayout>
+            <CollectionView.ItemTemplate>
+                <DataTemplate>
+                    <Border Style="{StaticResource Card}" Margin="0,2">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer
+                                Command="{Binding Source={x:Reference Root}, Path=BindingContext.OpenCommand}"
+                                CommandParameter="{Binding .}" />
+                        </Border.GestureRecognizers>
+                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                            <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                                <Label Text="{Binding Name}" FontAttributes="Bold" />
+                                <Label Text="{Binding Mobile}" Style="{StaticResource Caption}" />
+                                <Label Text="غیرفعال" IsVisible="{Binding IsInactive}" Style="{StaticResource Caption}"
+                                       TextColor="{StaticResource Debt}" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center" HorizontalOptions="End">
+                                <Label Text="{Binding BalanceText}" TextColor="{Binding StatusColor}" FontAttributes="Bold"
+                                       HorizontalTextAlignment="End" />
+                                <Border BackgroundColor="{Binding StatusBack}" StrokeThickness="0" StrokeShape="RoundRectangle 8"
+                                        Padding="8,2" HorizontalOptions="End">
+                                    <Label Text="{Binding StatusText}" TextColor="{Binding StatusColor}" FontSize="12" />
+                                </Border>
+                            </VerticalStackLayout>
+                            <Button Grid.Column="2" Text="⋮" WidthRequest="40" MinimumHeightRequest="40" Padding="0" FontSize="20"
+                                    Style="{StaticResource SecondaryButton}" VerticalOptions="Center"
+                                    Command="{Binding Source={x:Reference Root}, Path=BindingContext.MenuCommand}"
+                                    CommandParameter="{Binding .}" />
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+            <CollectionView.Footer>
+                <Label Text="{Binding EmptyText}" IsVisible="{Binding IsEmpty}" Style="{StaticResource Caption}"
+                       HorizontalTextAlignment="Center" Margin="0,30" />
+            </CollectionView.Footer>
+        </CollectionView>
+
+        <Button Grid.Row="2" Text="{Binding AddText}" Command="{Binding AddCommand}" Margin="0,8,0,0" FontAttributes="Bold" />
+        <controls:ToastView Grid.RowSpan="3" />
+    </Grid>
+</views:PageBase>

@@ -1,0 +1,66 @@
+# حساب‌یار — نرم‌افزار حسابداری ساده (ویندوز و اندروید)
+
+C# · .NET 10 · .NET MAUI · SQLite · MVVM · کاملاً آفلاین
+
+## ساختار
+
+```
+HesabYar.sln
+src/HesabYar.Core    منطق مالی، دیتابیس SQLite، بکاپ/بازیابی/ادغام، گزارش و خروجی (بدون وابستگی به UI)
+src/HesabYar.App     برنامه MAUI: صفحات، ViewModelها، کنترل تاریخ شمسی، سرویس فایل برای ویندوز/اندروید
+tests/HesabYar.Tests تست‌های xUnit روی Core (مانده حساب، فاکتور/پرداخت، پیوست‌ها، بکاپ، بازیابی، ادغام، تعارض، گزارش)
+```
+
+## پیش‌نیازها
+
+- Visual Studio 2026 (یا 2022 به‌روز) با workload‌های «.NET Multi-platform App UI development» و «.NET desktop development»
+- .NET 10 SDK
+- برای اندروید: Android SDK (API 24 به بالا) که همراه workload نصب می‌شود
+- نصب workload از خط فرمان: `dotnet workload install maui`
+
+## اجرا
+
+1. `HesabYar.sln` را در Visual Studio باز کنید.
+2. برای ویندوز: پروژه `HesabYar.App` را Startup بگذارید، هدف `Windows Machine` را انتخاب و F5 بزنید.
+3. برای اندروید: هدف `Android Emulator` یا گوشی متصل (USB debugging) را انتخاب و F5 بزنید.
+
+## اجرای تست‌ها
+
+```
+dotnet test tests/HesabYar.Tests
+```
+
+## ساخت نسخه نهایی
+
+**ویندوز** (فایل exe مستقل، بدون نیاز به نصب .NET یا Store):
+
+```
+dotnet publish src/HesabYar.App -f net10.0-windows10.0.19041.0 -c Release -r win-x64 --self-contained -o publish/windows
+```
+
+پوشه `publish/windows` را کپی کنید و `HesabYar.exe` را اجرا کنید.
+
+**اندروید** (APK قابل نصب مستقیم):
+
+```
+dotnet publish src/HesabYar.App -f net10.0-android -c Release -p:AndroidPackageFormat=apk -o publish/android
+```
+
+فایل `*-Signed.apk` در پوشه خروجی را روی گوشی نصب کنید (نصب از منابع ناشناس باید مجاز باشد). برای انتشار در مارکت‌ها باید keystore شخصی بسازید و با پارامترهای `AndroidKeyStore`، `AndroidSigningKeyStore`، `AndroidSigningKeyAlias` و `AndroidSigningStorePass` امضا کنید.
+
+## فونت فارسی
+
+پوشه `src/HesabYar.App/Resources/Fonts` خالی است. برای ظاهر بهتر، `Vazirmatn-Regular.ttf` و `Vazirmatn-Bold.ttf` (مجوز آزاد) را در همین پوشه بگذارید و نام‌شان را در `MauiProgram`/`Styles.xaml` به‌عنوان فونت ثبت کنید. برای خروجی PDF در اندروید نیز وجود یک فونت فارسی ضروری است؛ بدون آن ممکن است حروف در PDF درست نمایش داده نشوند.
+
+## کار با دو دستگاه
+
+هر دستگاه دیتابیس مستقل دارد. روی دستگاه اول «تهیه بکاپ» بزنید، فایل `.zip` را با فلش/کابل/پیام‌رسان به دستگاه دوم ببرید و در آن «ادغام اطلاعات» را بزنید. رکوردها با GUID شناسایی می‌شوند؛ رکوردهای تکراری دوباره ثبت نمی‌شوند و اگر یک رکورد در هر دو دستگاه ویرایش شده باشد، در بخش «تعارض‌ها» برای انتخاب شما نگه داشته می‌شود. «بازیابی» کل اطلاعات فعلی را با بکاپ جایگزین می‌کند (پیش از آن یک بکاپ ایمنی خودکار گرفته می‌شود).
+
+## تصمیم‌های فنی
+
+- مبالغ به‌صورت عدد صحیح (تومان) ذخیره می‌شوند؛ هیچ ممیز شناوری وجود ندارد.
+- تاریخ‌ها میلادی در دیتابیس و شمسی در UI؛ تبدیل فقط در `JalaliDateService`.
+- همه محاسبه‌های مانده در `BalanceCalculator` و `LedgerService` انجام می‌شود تا داشبورد، فهرست و گزارش‌ها یکسان باشند.
+- حذف نرم (`IsDeleted`)؛ شخصی که سابقه مالی دارد فقط غیرفعال می‌شود.
+- دیتابیس با `PRAGMA user_version` نسخه‌بندی می‌شود (`Migrator`).
+- فرمت بکاپ: zip شامل `database.db`، `attachments/` و `manifest.json` با هش SHA-256 برای اعتبارسنجی.

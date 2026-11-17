@@ -1,0 +1,290 @@
+using HesabYar.Core.Data;
+using HesabYar.Core.Infrastructure;
+using HesabYar.Core.Models;
+
+namespace HesabYar.Core.Services;
+
+public enum ReportType
+{
+    PurchasesInRange = 1,
+    SalesInRange = 2,
+    DebtToWholesalers = 3,
+    ReceivablesFromCustomers = 4,
+    AccountStatement = 5
+}
+
+public sealed class ReportRequest
+{
+    public ReportType Type { get; set; }
+    public DateTime? From { get; set; }
+    public DateTime? To { get; set; }
+    /// <summary>Only for <see cref="ReportType.AccountStatement"/>.</summary>
+    public string? PartyId { get; set; }
+    public PartySide Side { get; set; } = PartySide.Purchase;
+}
+
+/// <summary>What tapping a row opens: a person's page or a document's details.</summary>
+public sealed record ReportRef(bool IsParty, PartySide Side, DocKind Kind, string Id);
+
+public sealed class ReportColumn
+{
+    public string Header { get; init; } = "";
+    public bool IsNumeric { get; init; }
+    public double Weight { get; init; } = 1;
+}
+
+public sealed class ReportRow
+{
+    /// <summary>Text shown in the UI and in the PDF (Persian digits).</summary>
+    public string[] Cells { get; init; } = Array.Empty<string>();
+
+    /// <summary>Raw values: long for amounts/counts (numeric Excel cells and sorting), DateTime for dates, string otherwise.</summary>
+    public object?[] Values { get; init; } = Array.Empty<object?>();
+
+    public ReportRef? Ref { get; init; }
+}
+
+public sealed class ReportTable
+{
+    public string Title { get; set; } = "";
+    public string Subtitle { get; set; } = "";
+    public List<ReportColumn> Columns { get; } = new();
+    public List<ReportRow> Rows { get; set; } = new();
+    public List<(string Label, string Value)> Summary { get; } = new();
+
+    public void SortBy(int column, bool ascending)
+    {
+        if (column < 0 || column >= Columns.Count) return;
+        Rows = (ascending
+            ? Rows.OrderBy(r => r.Values[column], ValueComparer.Instance)
+            : Rows.OrderByDescending(r => r.Values[column], ValueComparer.Instance)).ToList();
+    }
+
+    private sealed class ValueComparer : IComparer<object?>
+    {
+        public static readonly ValueComparer Instance = new();
+        public int Compare(object? a, object? b)
+        {
+            if (a is long la && b is long lb) return la.CompareTo(lb);
+            if (a is DateTime da && b is DateTime db) return da.CompareTo(db);
+            return string.Compare(a?.ToString(), b?.ToString(), StringComparison.CurrentCulture);
+        }
+    }
+}
+
+public sealed class ReportService
+{
+    private readonly Database _db;
+    private readonly LedgerService _ledger;
+    private readonly PartyService _parties;
+    private readonly JalaliDateService _dates;
+
+    public ReportService(Database db, LedgerService ledger, PartyService parties, JalaliDateService dates)
+    {
+        _db = db;
+        _ledger = ledger;
+        _parties = parties;
+        _dates = dates;
+    }
+
+    public Task<ReportTable> BuildAsync(ReportRequest r) => r.Type switch
+    {
+        ReportType.PurchasesInRange => BuildInvoicesAsync(PartySide.Purchase, r),
+        ReportType.SalesInRange => BuildInvoicesAsync(PartySide.Sales, r),
+        ReportType.DebtToWholesalers => BuildOutstandingAsync(PartySide.Purchase),
+        ReportType.ReceivablesFromCustomers => BuildOutstandingAsync(PartySide.Sales),
+        ReportType.AccountStatement => BuildStatementAsync(r),
+        _ => throw new ArgumentOutOfRangeException(nameof(r))
+    };
+
+    private string Period(DateTime? from, DateTime? to)
+    {
+        if (!from.HasValue && !to.HasValue) return "کل دوره";
+        var f = from.HasValue ? _dates.Format(from.Value) : "ابتدا";
+        var t = to.HasValue ? _dates.Format(to.Value) : "انتها";
+        return $"از {f} تا {t}";
+    }
+
+    private static string Fa(long n) => TextTools.FormatAmount(n);
+
+    // ---- 1 & 2: purchases / sales within a period ----
+
+    private async Task<ReportTable> BuildInvoicesAsync(PartySide side, ReportRequest r)
+    {
+        if (r.From.HasValue && r.To.HasValue && r.From.Value.Date > r.To.Value.Date)
+            throw new UserException("تاریخ شروع نباید بعد از تاریخ پایان باشد.");
+
+        var invKind = side.InvoiceKind();
+        var payKind = side.PaymentKind();
+        var parties = (await _db.Connection.QueryAsync<Party>("SELECT * FROM Parties")).ToDictionary(p => p.Id);
+
+        var where = "IsDeleted = 0";
+        var args = new List<object>();
+        if (r.From.HasValue) { where += " AND Date >= ?"; args.Add(r.From.Value.Date); }
+        if (r.To.HasValue) { where += " AND Date <= ?"; args.Add(r.To.Value.Date); }
+
+        var invoices = await QueryDocsAsync(invKind, where, args.ToArray());
+        var payments = await QueryDocsAsync(payKind, where, args.ToArray());
+
+        var t = new ReportTable
+        {
+            Title = side == PartySide.Purchase ? "گزارش خرید در بازه زمانی" : "گزارش فروش در بازه زمانی",
+            Subtitle = Period(r.From, r.To)
+        };
+        t.Columns.Add(new ReportColumn { Header = "تاریخ", Weight = 1.2 });
+        t.Columns.Add(new ReportColumn { Header = side.PartyTitle(), Weight = 2 });
+        t.Columns.Add(new ReportColumn { Header = "مبلغ (تومان)", IsNumeric = true, Weight = 1.5 });
+        t.Columns.Add(new ReportColumn { Header = "توضیحات", Weight = 3 });
+
+        t.Rows = invoices.OrderByDescending(d => d.Date).ThenByDescending(d => d.CreatedAt).Select(d => new ReportRow
+        {
+            Cells = new[]
+            {
+                _dates.Format(d.Date),
+                parties.TryGetValue(d.PartyId, out var p) ? p.Name : "",
+                Fa(d.Amount),
+                d.Description ?? ""
+            },
+            Values = new object?[] { d.Date, parties.TryGetValue(d.PartyId, out var p2) ? p2.Name : "", d.Amount, d.Description ?? "" },
+            Ref = new ReportRef(false, side, invKind, d.Id)
+        }).ToList();
+
+        var invTotal = invoices.Sum(d => d.Amount);
+        var payTotal = payments.Sum(d => d.Amount);
+        var balance = BalanceCalculator.Compute(side, invTotal, payTotal);
+        t.Summary.Add(("تعداد فاکتورها", TextTools.FormatInt(invoices.Count)));
+        t.Summary.Add(("مجموع فاکتورها", TextTools.FormatToman(invTotal)));
+        t.Summary.Add((side == PartySide.Purchase ? "تعداد پرداخت‌ها" : "تعداد دریافت‌ها", TextTools.FormatInt(payments.Count)));
+        t.Summary.Add((side == PartySide.Purchase ? "مجموع پرداخت‌ها" : "مجموع دریافت‌ها", TextTools.FormatToman(payTotal)));
+        t.Summary.Add(("مانده در این بازه", $"{TextTools.FormatToman(balance.Amount)} ({balance.StatusText})"));
+        return t;
+    }
+
+    private async Task<List<FinancialDocument>> QueryDocsAsync(DocKind kind, string where, object[] args)
+    {
+        var sql = $"SELECT * FROM {kind.TableName()} WHERE {where}";
+        return kind switch
+        {
+            DocKind.PurchaseInvoice => (await _db.Connection.QueryAsync<PurchaseInvoice>(sql, args)).Cast<FinancialDocument>().ToList(),
+            DocKind.SalesInvoice => (await _db.Connection.QueryAsync<SalesInvoice>(sql, args)).Cast<FinancialDocument>().ToList(),
+            DocKind.Payment => (await _db.Connection.QueryAsync<Payment>(sql, args)).Cast<FinancialDocument>().ToList(),
+            _ => (await _db.Connection.QueryAsync<Receipt>(sql, args)).Cast<FinancialDocument>().ToList()
+        };
+    }
+
+    // ---- 3 & 4: outstanding balances ----
+
+    private async Task<ReportTable> BuildOutstandingAsync(PartySide side)
+    {
+        var list = await _parties.GetListAsync(side, null, includeInactive: true);
+        var wanted = side == PartySide.Purchase ? BalanceStatus.WeOwe : BalanceStatus.OwedToUs;
+        var items = list.Where(i => i.Balance.Status == wanted).ToList();
+
+        var t = new ReportTable
+        {
+            Title = side == PartySide.Purchase ? "گزارش بدهی به عمده‌فروشان" : "گزارش طلب از مشتریان",
+            Subtitle = "وضعیت کل حساب‌ها تا امروز"
+        };
+        t.Columns.Add(new ReportColumn { Header = side.PartyTitle(), Weight = 2.5 });
+        t.Columns.Add(new ReportColumn { Header = "جمع فاکتورها", IsNumeric = true, Weight = 1.6 });
+        t.Columns.Add(new ReportColumn { Header = side == PartySide.Purchase ? "جمع پرداخت‌ها" : "جمع دریافت‌ها", IsNumeric = true, Weight = 1.6 });
+        t.Columns.Add(new ReportColumn { Header = "مانده (تومان)", IsNumeric = true, Weight = 1.6 });
+
+        t.Rows = items.OrderByDescending(i => i.Balance.Amount).Select(i => new ReportRow
+        {
+            Cells = new[] { i.Name, Fa(i.InvoiceTotal), Fa(i.PaymentTotal), Fa(i.Balance.Amount) },
+            Values = new object?[] { i.Name, i.InvoiceTotal, i.PaymentTotal, i.Balance.Amount },
+            Ref = new ReportRef(true, side, side.InvoiceKind(), i.Id)
+        }).ToList();
+
+        t.Summary.Add((side == PartySide.Purchase ? "تعداد عمده‌فروشان طلبکار" : "تعداد مشتریان بدهکار", TextTools.FormatInt(items.Count)));
+        t.Summary.Add((side == PartySide.Purchase ? "مجموع بدهی ما" : "مجموع طلب ما", TextTools.FormatToman(items.Sum(i => i.Balance.Amount))));
+        return t;
+    }
+
+    // ---- 5: account statement of one person ----
+
+    private async Task<ReportTable> BuildStatementAsync(ReportRequest r)
+    {
+        if (string.IsNullOrEmpty(r.PartyId)) throw new UserException("ابتدا یک شخص را انتخاب کنید.");
+        if (r.From.HasValue && r.To.HasValue && r.From.Value.Date > r.To.Value.Date)
+            throw new UserException("تاریخ شروع نباید بعد از تاریخ پایان باشد.");
+
+        var side = r.Side;
+        var party = await _parties.GetAsync(r.PartyId) ?? throw new UserException("شخص موردنظر پیدا نشد.");
+        var invKind = side.InvoiceKind();
+        var payKind = side.PaymentKind();
+
+        var where = "IsDeleted = 0 AND PartyId = ?";
+        var args = new List<object> { r.PartyId };
+        if (r.From.HasValue) { where += " AND Date >= ?"; args.Add(r.From.Value.Date); }
+        if (r.To.HasValue) { where += " AND Date <= ?"; args.Add(r.To.Value.Date); }
+
+        var invoices = await QueryDocsAsync(invKind, where, args.ToArray());
+        var payments = await QueryDocsAsync(payKind, where, args.ToArray());
+
+        long opening = 0;
+        if (r.From.HasValue)
+        {
+            var before = await _ledger.GetTotalsBeforeAsync(r.PartyId, side, r.From.Value);
+            opening = before.InvoiceTotal - before.PaymentTotal;
+        }
+
+        var t = new ReportTable
+        {
+            Title = $"گردش حساب {party.Name}",
+            Subtitle = $"{side.PartyTitle()} — {Period(r.From, r.To)}"
+        };
+        t.Columns.Add(new ReportColumn { Header = "تاریخ", Weight = 1.2 });
+        t.Columns.Add(new ReportColumn { Header = "نوع", Weight = 1.2 });
+        t.Columns.Add(new ReportColumn { Header = "توضیحات", Weight = 2.5 });
+        t.Columns.Add(new ReportColumn { Header = "فاکتور", IsNumeric = true, Weight = 1.5 });
+        t.Columns.Add(new ReportColumn { Header = side == PartySide.Purchase ? "پرداخت" : "دریافت", IsNumeric = true, Weight = 1.5 });
+        t.Columns.Add(new ReportColumn { Header = "مانده", IsNumeric = true, Weight = 2 });
+
+        // chronological with a running balance; documents on the same day: invoices first
+        var entries = invoices.Select(d => (Doc: d, IsInvoice: true))
+            .Concat(payments.Select(d => (Doc: d, IsInvoice: false)))
+            .OrderBy(e => e.Doc.Date).ThenBy(e => e.IsInvoice ? 0 : 1).ThenBy(e => e.Doc.CreatedAt)
+            .ToList();
+
+        var rows = new List<ReportRow>();
+        long running = opening;
+        string BalText(long signed) { var b = new BalanceInfo(side, signed); return $"{Fa(b.Amount)} ({b.StatusText})"; }
+
+        if (r.From.HasValue)
+        {
+            rows.Add(new ReportRow
+            {
+                Cells = new[] { _dates.Format(r.From.Value), "مانده اولیه", "", "", "", BalText(opening) },
+                Values = new object?[] { r.From.Value.Date, "مانده اولیه", "", 0L, 0L, Math.Abs(opening) }
+            });
+        }
+        foreach (var (doc, isInvoice) in entries)
+        {
+            running += isInvoice ? doc.Amount : -doc.Amount;
+            var kind = isInvoice ? invKind : payKind;
+            rows.Add(new ReportRow
+            {
+                Cells = new[]
+                {
+                    _dates.Format(doc.Date), kind.Title(), doc.Description ?? "",
+                    isInvoice ? Fa(doc.Amount) : "", isInvoice ? "" : Fa(doc.Amount), BalText(running)
+                },
+                Values = new object?[] { doc.Date, kind.Title(), doc.Description ?? "", isInvoice ? doc.Amount : 0L, isInvoice ? 0L : doc.Amount, Math.Abs(running) },
+                Ref = new ReportRef(false, side, kind, doc.Id)
+            });
+        }
+        t.Rows = rows;
+
+        var invTotal = invoices.Sum(d => d.Amount);
+        var payTotal = payments.Sum(d => d.Amount);
+        var final = new BalanceInfo(side, opening + invTotal - payTotal);
+        t.Summary.Add(("تعداد فاکتورها", TextTools.FormatInt(invoices.Count)));
+        t.Summary.Add(("مجموع فاکتورها", TextTools.FormatToman(invTotal)));
+        t.Summary.Add((side == PartySide.Purchase ? "تعداد پرداخت‌ها" : "تعداد دریافت‌ها", TextTools.FormatInt(payments.Count)));
+        t.Summary.Add((side == PartySide.Purchase ? "مجموع پرداخت‌ها" : "مجموع دریافت‌ها", TextTools.FormatToman(payTotal)));
+        t.Summary.Add(("مانده پایانی", $"{TextTools.FormatToman(final.Amount)} ({final.StatusText})"));
+        return t;
+    }
+}

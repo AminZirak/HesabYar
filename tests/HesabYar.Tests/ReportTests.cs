@@ -1,0 +1,113 @@
+using HesabYar.Core.Infrastructure;
+using HesabYar.Core.Models;
+using HesabYar.Core.Services;
+using Xunit;
+
+namespace HesabYar.Tests;
+
+public class ReportTests
+{
+    [Fact]
+    public async Task Purchases_in_range_counts_and_totals()
+    {
+        using var e = await TestEnv.CreateAsync();
+        var p = await e.AddParty("x");
+        await e.AddDoc(DocKind.PurchaseInvoice, p, 100, new DateTime(2026, 1, 1));
+        await e.AddDoc(DocKind.PurchaseInvoice, p, 200, new DateTime(2026, 2, 1));
+        await e.AddDoc(DocKind.PurchaseInvoice, p, 400, new DateTime(2026, 3, 1));
+        await e.AddDoc(DocKind.Payment, p, 50, new DateTime(2026, 2, 5));
+
+        var t = await e.Reports.BuildAsync(new ReportRequest
+        {
+            Type = ReportType.PurchasesInRange, From = new DateTime(2026, 1, 15), To = new DateTime(2026, 3, 1)
+        });
+        Assert.Equal(2, t.Rows.Count);
+        Assert.Contains(t.Summary, s => s.Label == "تعداد فاکتورها" && s.Value == "۲");
+        Assert.Contains(t.Summary, s => s.Label == "مجموع فاکتورها" && s.Value == TextTools.FormatToman(600));
+    }
+
+    [Fact]
+    public async Task Reversed_range_is_rejected()
+    {
+        using var e = await TestEnv.CreateAsync();
+        await Assert.ThrowsAsync<UserException>(() => e.Reports.BuildAsync(new ReportRequest
+        {
+            Type = ReportType.SalesInRange, From = new DateTime(2026, 5, 1), To = new DateTime(2026, 1, 1)
+        }));
+    }
+
+    [Fact]
+    public async Task Debt_and_receivable_reports_list_only_the_right_people()
+    {
+        using var e = await TestEnv.CreateAsync();
+        var w1 = await e.AddParty("بدهکار ما", PartySide.Purchase);   // we owe
+        var w2 = await e.AddParty("تسویه", PartySide.Purchase);
+        var c1 = await e.AddParty("مشتری بدهکار", PartySide.Sales);   // owes us
+        var c2 = await e.AddParty("مشتری طلبکار", PartySide.Sales);   // we owe
+        await e.AddDoc(DocKind.PurchaseInvoice, w1, 1000);
+        await e.AddDoc(DocKind.PurchaseInvoice, w2, 10); await e.AddDoc(DocKind.Payment, w2, 10);
+        await e.AddDoc(DocKind.SalesInvoice, c1, 700);
+        await e.AddDoc(DocKind.Receipt, c2, 50);
+
+        var debt = await e.Reports.BuildAsync(new ReportRequest { Type = ReportType.DebtToWholesalers });
+        Assert.Single(debt.Rows);
+        Assert.Equal("بدهکار ما", debt.Rows[0].Cells[0]);
+
+        var recv = await e.Reports.BuildAsync(new ReportRequest { Type = ReportType.ReceivablesFromCustomers });
+        Assert.Single(recv.Rows);
+        Assert.Equal("مشتری بدهکار", recv.Rows[0].Cells[0]);
+    }
+
+    [Fact]
+    public async Task Statement_has_opening_balance_and_running_balance()
+    {
+        using var e = await TestEnv.CreateAsync();
+        var p = await e.AddParty("x");
+        await e.AddDoc(DocKind.PurchaseInvoice, p, 1000, new DateTime(2026, 1, 1));
+        await e.AddDoc(DocKind.Payment, p, 300, new DateTime(2026, 1, 2));
+        await e.AddDoc(DocKind.PurchaseInvoice, p, 500, new DateTime(2026, 2, 1));
+        await e.AddDoc(DocKind.Payment, p, 200, new DateTime(2026, 2, 2));
+
+        var t = await e.Reports.BuildAsync(new ReportRequest
+        {
+            Type = ReportType.AccountStatement, PartyId = p, Side = PartySide.Purchase, From = new DateTime(2026, 2, 1)
+        });
+        Assert.Equal(3, t.Rows.Count); // opening + 2 documents
+        Assert.Equal(700L, t.Rows[0].Values[5]);   // opening balance
+        Assert.Equal(1200L, t.Rows[1].Values[5]);  // after invoice
+        Assert.Equal(1000L, t.Rows[2].Values[5]);  // after payment
+        Assert.Contains(t.Summary, s => s.Label == "مانده پایانی" && s.Value.StartsWith(TextTools.FormatToman(1000)));
+    }
+
+    [Fact]
+    public async Task Sorting_works_on_numeric_columns()
+    {
+        using var e = await TestEnv.CreateAsync();
+        var p = await e.AddParty("x");
+        await e.AddDoc(DocKind.PurchaseInvoice, p, 9, new DateTime(2026, 1, 1));
+        await e.AddDoc(DocKind.PurchaseInvoice, p, 100, new DateTime(2026, 1, 2));
+        var t = await e.Reports.BuildAsync(new ReportRequest { Type = ReportType.PurchasesInRange });
+        t.SortBy(2, ascending: true);
+        Assert.Equal(new object?[] { 9L, 100L }, t.Rows.Select(r => r.Values[2]).ToArray());
+    }
+
+    [Fact]
+    public async Task Excel_export_is_a_valid_zip_with_expected_parts()
+    {
+        using var e = await TestEnv.CreateAsync();
+        var p = await e.AddParty("x & <y>");
+        await e.AddDoc(DocKind.PurchaseInvoice, p, 1234);
+        var t = await e.Reports.BuildAsync(new ReportRequest { Type = ReportType.PurchasesInRange });
+        var path = Path.Combine(e.Root, "r.xlsx");
+        new ExportService().ExportExcel(t, path);
+
+        using var z = System.IO.Compression.ZipFile.OpenRead(path);
+        var names = z.Entries.Select(x => x.FullName).ToHashSet();
+        Assert.Contains("[Content_Types].xml", names);
+        Assert.Contains("xl/worksheets/sheet1.xml", names);
+        using var rd = new StreamReader(z.GetEntry("xl/worksheets/sheet1.xml")!.Open());
+        var xml = rd.ReadToEnd();
+        System.Xml.Linq.XDocument.Parse(xml); // well-formed (special characters escaped)
+        Assert.Contains("<v>1234</v>", xml);
+    }
+}

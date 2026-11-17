@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<views:PageBase x:Class="HesabYar.App.Views.DashboardPage"
+                xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+                xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+                xmlns:views="clr-namespace:HesabYar.App.Views"
+                xmlns:controls="clr-namespace:HesabYar.App.Controls"
+                Title="{Binding Title}">
+    <Grid>
+        <ScrollView>
+            <VerticalStackLayout Padding="16" Spacing="14" MaximumWidthRequest="900" HorizontalOptions="Fill">
+
+                <Border BackgroundColor="{StaticResource Primary}" StrokeThickness="0"
+                        StrokeShape="RoundRectangle 14" Padding="18">
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="حساب‌یار" TextColor="White" FontSize="26" FontAttributes="Bold" />
+                        <Label Text="حسابداری ساده خرید و فروش • همه مبالغ به تومان" TextColor="#D6E3F0" FontSize="13" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                    <Button Text="🛒  بخش خرید" Command="{Binding OpenPurchaseCommand}" FontAttributes="Bold" MinimumHeightRequest="54" />
+                    <Button Grid.Column="1" Text="🏷  بخش فروش" Command="{Binding OpenSalesCommand}" FontAttributes="Bold" MinimumHeightRequest="54" />
+                </Grid>
+
+                <Border IsVisible="{Binding HasConflicts}" BackgroundColor="{StaticResource DebtLight}"
+                        Stroke="{StaticResource Debt}" StrokeThickness="1" StrokeShape="RoundRectangle 12" Padding="14">
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Command="{Binding OpenConflictsCommand}" />
+                    </Border.GestureRecognizers>
+                    <Label Text="{Binding ConflictText}" TextColor="{StaticResource Debt}" FontAttributes="Bold" />
+                </Border>
+
+                <controls:SideCardView BindingContext="{Binding Purchase}" />
+                <controls:SideCardView BindingContext="{Binding Sales}" />
+
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                    <Button Text="📊  گزارش‌ها" Command="{Binding OpenReportsCommand}" Style="{StaticResource SecondaryButton}" />
+                    <Button Grid.Column="1" Text="💾  پشتیبان‌گیری و ادغام" Command="{Binding OpenBackupCommand}" Style="{StaticResource SecondaryButton}" />
+                </Grid>
+            </VerticalStackLayout>
+        </ScrollView>
+        <controls:ToastView />
+    </Grid>
+</views:PageBase>
