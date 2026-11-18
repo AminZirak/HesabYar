@@ -1,6 +1,6 @@
 # حساب‌یار — نرم‌افزار حسابداری ساده (ویندوز و اندروید)
 
-C# · .NET 10 · .NET MAUI · SQLite · MVVM · کاملاً آفلاین
+C# · .NET 9 · .NET MAUI · SQLite · MVVM · کاملاً آفلاین
 
 ## ساختار
 
@@ -13,8 +13,8 @@ tests/HesabYar.Tests تست‌های xUnit روی Core (مانده حساب، ف
 
 ## پیش‌نیازها
 
-- Visual Studio 2026 (یا 2022 به‌روز) با workload‌های «.NET Multi-platform App UI development» و «.NET desktop development»
-- .NET 10 SDK
+- Visual Studio 2022 نسخه 17.12 یا بالاتر (یا 2026) با workload‌های «.NET Multi-platform App UI development» و «.NET desktop development»
+- .NET 9 SDK
 - برای اندروید: Android SDK (API 24 به بالا) که همراه workload نصب می‌شود
 - نصب workload از خط فرمان: `dotnet workload install maui`
 
@@ -35,7 +35,7 @@ dotnet test tests/HesabYar.Tests
 **ویندوز** (فایل exe مستقل، بدون نیاز به نصب .NET یا Store):
 
 ```
-dotnet publish src/HesabYar.App -f net10.0-windows10.0.19041.0 -c Release -r win-x64 --self-contained -o publish/windows
+dotnet publish src/HesabYar.App -f net9.0-windows10.0.19041.0 -c Release -r win-x64 --self-contained -o publish/windows
 ```
 
 پوشه `publish/windows` را کپی کنید و `HesabYar.exe` را اجرا کنید.
@@ -43,7 +43,7 @@ dotnet publish src/HesabYar.App -f net10.0-windows10.0.19041.0 -c Release -r win
 **اندروید** (APK قابل نصب مستقیم):
 
 ```
-dotnet publish src/HesabYar.App -f net10.0-android -c Release -p:AndroidPackageFormat=apk -o publish/android
+dotnet publish src/HesabYar.App -f net9.0-android -c Release -p:AndroidPackageFormat=apk -o publish/android
 ```
 
 فایل `*-Signed.apk` در پوشه خروجی را روی گوشی نصب کنید (نصب از منابع ناشناس باید مجاز باشد). برای انتشار در مارکت‌ها باید keystore شخصی بسازید و با پارامترهای `AndroidKeyStore`، `AndroidSigningKeyStore`، `AndroidSigningKeyAlias` و `AndroidSigningStorePass` امضا کنید.
