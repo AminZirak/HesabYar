@@ -8,4 +8,6 @@ public partial class DashboardPage : PageBase
     {
         InitializeComponent();
     }
+
+    protected override bool ShowBackButton => false;
 }

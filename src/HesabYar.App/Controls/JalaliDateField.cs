@@ -41,9 +41,9 @@ public sealed class JalaliDateField : ContentView
                 new ColumnDefinition(GridLength.Auto)
             }
         };
-        row.Add(_year, 0);
-        row.Add(_month, 1);
-        row.Add(_day, 2);
+        row.Add(InputStyle.Wrap(_year), 0);
+        row.Add(InputStyle.Wrap(_month), 1);
+        row.Add(InputStyle.Wrap(_day), 2);
         row.Add(_today, 3);
 
         Content = new VerticalStackLayout { Spacing = 2, Children = { row, _hint } };

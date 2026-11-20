@@ -9,22 +9,22 @@
         <ScrollView>
             <VerticalStackLayout Padding="16" Spacing="12" MaximumWidthRequest="700" HorizontalOptions="Fill">
                 <Label Text="نام و نام خانوادگی یا نام شرکت *" Style="{StaticResource Caption}" />
-                <Entry Text="{Binding Name}" Placeholder="الزامی" MaxLength="150" />
+                <controls:InputField Text="{Binding Name}" Placeholder="الزامی" MaxLength="150" />
 
                 <Label Text="شماره موبایل" Style="{StaticResource Caption}" />
-                <Entry Text="{Binding Mobile}" Keyboard="Telephone" Placeholder="مثلاً ۰۹۱۲۱۲۳۴۵۶۷" MaxLength="11" />
+                <controls:InputField Text="{Binding Mobile}" Keyboard="Telephone" Placeholder="مثلاً ۰۹۱۲۱۲۳۴۵۶۷" MaxLength="11" />
 
                 <Label Text="شماره تلفن ثابت" Style="{StaticResource Caption}" />
-                <Entry Text="{Binding Phone}" Keyboard="Telephone" MaxLength="12" />
+                <controls:InputField Text="{Binding Phone}" Keyboard="Telephone" MaxLength="12" />
 
                 <Label Text="آدرس" Style="{StaticResource Caption}" />
-                <Editor Text="{Binding Address}" AutoSize="TextChanges" MinimumHeightRequest="70" />
+                <controls:InputField Text="{Binding Address}" IsMultiline="True" />
 
                 <Label Text="کد ملی یا شناسه ملی" Style="{StaticResource Caption}" />
-                <Entry Text="{Binding NationalId}" Keyboard="Numeric" MaxLength="11" />
+                <controls:InputField Text="{Binding NationalId}" Keyboard="Numeric" MaxLength="11" />
 
                 <Label Text="توضیحات" Style="{StaticResource Caption}" />
-                <Editor Text="{Binding Notes}" AutoSize="TextChanges" MinimumHeightRequest="70" />
+                <controls:InputField Text="{Binding Notes}" IsMultiline="True" />
 
                 <Label Text="{Binding ErrorText}" TextColor="{StaticResource Debt}"
                        IsVisible="{Binding ErrorText, Converter={StaticResource HasText}}" />

@@ -5,6 +5,8 @@ using HesabYar.Core.Data;
 using HesabYar.Core.Infrastructure;
 using HesabYar.Core.Services;
 using Microsoft.Extensions.Logging;
+using Microsoft.Maui.Handlers;
+using Microsoft.Maui.LifecycleEvents;
 
 namespace HesabYar.App;
 
@@ -50,9 +52,37 @@ public static class MauiProgram
         builder.Services.AddTransient<ConflictsViewModel>();
         builder.Services.AddTransient<ConflictsPage>();
 
+        // Text boxes are drawn inside our own outlined border (see InputStyle), so remove the platform's own frame.
+#if ANDROID
+        EntryHandler.Mapper.AppendToMapping("NoChrome", (h, _) => h.PlatformView.Background = null);
+        EditorHandler.Mapper.AppendToMapping("NoChrome", (h, _) => h.PlatformView.Background = null);
+#elif WINDOWS
+        EntryHandler.Mapper.AppendToMapping("NoChrome", (h, _) => RemoveWindowsChrome(h.PlatformView));
+        EditorHandler.Mapper.AppendToMapping("NoChrome", (h, _) => RemoveWindowsChrome(h.PlatformView));
+        builder.ConfigureLifecycleEvents(events => events.AddWindows(w => w.OnWindowCreated(win => EscapeKeyHook.Attach(win))));
+#endif
+
 #if DEBUG
         builder.Logging.AddDebug();
 #endif
         return builder.Build();
     }
+#if WINDOWS
+    private static void RemoveWindowsChrome(Microsoft.UI.Xaml.Controls.TextBox box)
+    {
+        var clear = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        box.BorderThickness = new Microsoft.UI.Xaml.Thickness(0);
+        box.Background = clear;
+        foreach (var key in new[]
+                 {
+                     "TextControlBackground", "TextControlBackgroundPointerOver", "TextControlBackgroundFocused",
+                     "TextControlBackgroundDisabled", "TextControlBorderBrush", "TextControlBorderBrushPointerOver",
+                     "TextControlBorderBrushFocused"
+                 })
+            box.Resources[key] = clear;
+        var none = new Microsoft.UI.Xaml.Thickness(0);
+        box.Resources["TextControlBorderThemeThickness"] = none;
+        box.Resources["TextControlBorderThemeThicknessFocused"] = none;
+    }
+#endif
 }
