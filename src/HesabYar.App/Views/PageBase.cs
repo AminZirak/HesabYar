@@ -32,7 +32,7 @@ public abstract class PageBase : ContentPage
         var title = new Label
         {
             FontSize = 18,
-            FontAttributes = FontAttributes.Bold,
+            FontFamily = "VazirBold",
             TextColor = Colors.White,
             HorizontalTextAlignment = TextAlignment.Center,
             VerticalTextAlignment = TextAlignment.Center,
@@ -63,6 +63,7 @@ public abstract class PageBase : ContentPage
             {
                 Text = "→  بازگشت",
                 FontSize = 14,
+                FontFamily = "Vazir",
                 TextColor = Colors.White,
                 BackgroundColor = Colors.Transparent,
                 Padding = new Thickness(8, 0),

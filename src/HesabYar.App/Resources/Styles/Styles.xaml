@@ -7,21 +7,25 @@
     </Style>
 
     <Style TargetType="Label">
+        <Setter Property="FontFamily" Value="Vazir" />
         <Setter Property="TextColor" Value="{StaticResource TextPrimary}" />
         <Setter Property="FontSize" Value="15" />
     </Style>
 
     <Style x:Key="Caption" TargetType="Label">
+        <Setter Property="FontFamily" Value="Vazir" />
         <Setter Property="TextColor" Value="{StaticResource TextSecondary}" />
         <Setter Property="FontSize" Value="12" />
     </Style>
 
     <Style x:Key="Title" TargetType="Label">
+        <Setter Property="FontFamily" Value="Vazir" />
         <Setter Property="FontSize" Value="20" />
         <Setter Property="FontAttributes" Value="Bold" />
     </Style>
 
     <Style TargetType="Entry">
+        <Setter Property="FontFamily" Value="Vazir" />
         <Setter Property="TextColor" Value="{StaticResource TextPrimary}" />
         <Setter Property="PlaceholderColor" Value="{StaticResource TextSecondary}" />
         <Setter Property="FontSize" Value="15" />
@@ -29,11 +33,13 @@
     </Style>
 
     <Style TargetType="Editor">
+        <Setter Property="FontFamily" Value="Vazir" />
         <Setter Property="TextColor" Value="{StaticResource TextPrimary}" />
         <Setter Property="FontSize" Value="15" />
     </Style>
 
     <Style TargetType="Button">
+        <Setter Property="FontFamily" Value="Vazir" />
         <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
         <Setter Property="TextColor" Value="White" />
         <Setter Property="CornerRadius" Value="10" />
@@ -61,8 +67,14 @@
     </Style>
 
     <Style TargetType="SearchBar">
+        <Setter Property="FontFamily" Value="Vazir" />
         <Setter Property="TextColor" Value="{StaticResource TextPrimary}" />
         <Setter Property="PlaceholderColor" Value="{StaticResource TextSecondary}" />
+    </Style>
+
+    <Style TargetType="Picker">
+        <Setter Property="FontFamily" Value="Vazir" />
+        <Setter Property="TextColor" Value="{StaticResource TextPrimary}" />
     </Style>
 
 </ResourceDictionary>

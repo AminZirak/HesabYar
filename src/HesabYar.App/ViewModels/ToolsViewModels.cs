@@ -259,6 +259,7 @@ public sealed partial class ReportsViewModel : BaseViewModel, IQueryAttributable
         var name = $"hesabyar-report-{DateTime.Now:yyyyMMdd-HHmmss}.{ext}";
         var temp = FileService.NewTempPath(name);
         var table = _table;
+        if (ext == "pdf") await PdfFonts.EnsureRegisteredAsync();
         await Task.Run(() => write(table, temp));
         try
         {

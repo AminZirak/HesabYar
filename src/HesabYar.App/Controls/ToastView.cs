@@ -15,6 +15,7 @@ public sealed class ToastView : ContentView
         _label = new Label
         {
             TextColor = Colors.White,
+            FontFamily = "Vazir",
             FontSize = 14,
             HorizontalTextAlignment = TextAlignment.Center
         };

@@ -15,7 +15,13 @@ public static class MauiProgram
     public static MauiApp CreateMauiApp()
     {
         var builder = MauiApp.CreateBuilder();
-        builder.UseMauiApp<App>();
+        builder.UseMauiApp<App>()
+            .ConfigureFonts(fonts =>
+            {
+                // Files live in Resources\Fonts; the second argument is the name used as FontFamily in XAML.
+                fonts.AddFont("Vazirmatn-Regular.ttf", "Vazir");
+                fonts.AddFont("Vazirmatn-Bold.ttf", "VazirBold");
+            });
 
         // ---- core (no UI dependencies) ----
         builder.Services.AddSingleton<IAppPaths>(_ => new AppPaths(FileSystem.AppDataDirectory));

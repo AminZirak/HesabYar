@@ -54,7 +54,7 @@ dotnet publish src/HesabYar.App -f net9.0-android -c Release -p:AndroidPackageFo
 
 ## فونت فارسی
 
-پوشه `src/HesabYar.App/Resources/Fonts` خالی است. برای ظاهر بهتر، `Vazirmatn-Regular.ttf` و `Vazirmatn-Bold.ttf` (مجوز آزاد) را در همین پوشه بگذارید و نام‌شان را در `MauiProgram`/`Styles.xaml` به‌عنوان فونت ثبت کنید. برای خروجی PDF در اندروید نیز وجود یک فونت فارسی ضروری است؛ بدون آن ممکن است حروف در PDF درست نمایش داده نشوند.
+پوشه `src/HesabYar.App/Resources/Fonts` خالی است. برای ظاهر بهتر، `Vazirmatn-Regular.ttf` و `Vazirmatn-Bold.ttf` (مجوز آزاد) را دقیقاً با همین نام‌ها در همین پوشه بگذارید؛ ثبت فونت در `MauiProgram`، `Styles.xaml` و خروجی PDF از قبل انجام شده است. برای خروجی PDF در اندروید نیز وجود یک فونت فارسی ضروری است؛ بدون آن ممکن است حروف در PDF درست نمایش داده نشوند.
 
 ## کار با دو دستگاه
 
