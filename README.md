@@ -24,6 +24,10 @@ tests/HesabYar.Tests تست‌های xUnit روی Core (مانده حساب، ف
 2. برای ویندوز: پروژه `HesabYar.App` را Startup بگذارید، هدف `Windows Machine` را انتخاب و F5 بزنید.
 3. برای اندروید: هدف `Android Emulator` یا گوشی متصل (USB debugging) را انتخاب و F5 بزنید.
 
+## ساخت فقط برای ویندوز (بدون Android SDK)
+
+اگر Android SDK نصب نیست و فقط نسخه ویندوز را می‌خواهید، در `src/HesabYar.App/HesabYar.App.csproj` مقدار `<WindowsOnly>false</WindowsOnly>` را به `true` تغییر دهید. برای اندروید باید Android SDK را از Visual Studio Installer (کامپوننت «Android SDK setup») یا از `Tools → Android → Android SDK Manager` نصب کنید.
+
 ## اجرای تست‌ها
 
 ```

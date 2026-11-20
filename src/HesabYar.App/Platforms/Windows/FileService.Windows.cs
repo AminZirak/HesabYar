@@ -15,7 +15,7 @@ public sealed partial class FileService
         var picker = new FileSavePicker
         {
             SuggestedFileName = Path.GetFileNameWithoutExtension(suggestedName),
-            SuggestedStartLocation = PickerLocationId.Documents
+            SuggestedStartLocation = PickerLocationId.DocumentsLibrary
         };
         picker.FileTypeChoices.Add(ext.TrimStart('.').ToUpperInvariant() + " file", new List<string> { ext });
         WinRT.Interop.InitializeWithWindow.Initialize(picker, hwnd);

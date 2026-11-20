@@ -46,14 +46,14 @@ public static class Dialogs
     {
         var page = CurrentPage;
         if (page == null) return false;
-        return await page.DisplayAlertAsync(title, message, accept, cancel);
+        return await page.DisplayAlert(title, message, accept, cancel);
     }
 
     public static async Task AlertAsync(string title, string message)
     {
         var page = CurrentPage;
         if (page == null) return;
-        await page.DisplayAlertAsync(title, message, "باشه");
+        await page.DisplayAlert(title, message, "باشه");
     }
 
     public static Task ErrorAsync(Exception ex)
@@ -66,7 +66,7 @@ public static class Dialogs
     {
         var page = CurrentPage;
         if (page == null) return null;
-        return await page.DisplayActionSheetAsync(title, cancel, destruction, buttons);
+        return await page.DisplayActionSheet(title, cancel, destruction, buttons);
     }
 }
 

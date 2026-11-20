@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<views:PageBase x:Class="HesabYar.App.Views.BackupPage"
+                xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+                xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+                xmlns:views="clr-namespace:HesabYar.App.Views"
+                xmlns:controls="clr-namespace:HesabYar.App.Controls"
+                Title="{Binding Title}">
+    <Grid>
+        <ScrollView>
+            <VerticalStackLayout Padding="16" Spacing="14" MaximumWidthRequest="700" HorizontalOptions="Fill">
+
+                <Border IsVisible="{Binding HasConflicts}" BackgroundColor="{StaticResource DebtLight}"
+                        Stroke="{StaticResource Debt}" StrokeThickness="1" StrokeShape="RoundRectangle 12" Padding="14">
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Command="{Binding OpenConflictsCommand}" />
+                    </Border.GestureRecognizers>
+                    <Label Text="{Binding ConflictText}" TextColor="{StaticResource Debt}" FontAttributes="Bold" />
+                </Border>
+
+                <Border Style="{StaticResource Card}">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="تهیه پشتیبان کامل" Style="{StaticResource Title}" />
+                        <Label Style="{StaticResource Caption}"
+                               Text="از تمام اطلاعات (اشخاص، فاکتورها، پرداخت‌ها، دریافت‌ها و تصاویر) یک فایل پشتیبان ساخته می‌شود. این فایل را می‌توانید با فلش، کابل یا پیام‌رسان به دستگاه دیگر منتقل کنید." />
+                        <Button Text="تهیه پشتیبان" Command="{Binding CreateBackupCommand}" FontAttributes="Bold" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border Style="{StaticResource Card}">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="بازیابی پشتیبان" Style="{StaticResource Title}" />
+                        <Label Style="{StaticResource Caption}"
+                               Text="تمام اطلاعات فعلی با اطلاعات فایل پشتیبان جایگزین می‌شود. قبل از جایگزینی هشدار داده می‌شود و یک نسخه ایمنی از اطلاعات فعلی ساخته می‌شود." />
+                        <Button Text="بازیابی از فایل" Command="{Binding RestoreCommand}" Style="{StaticResource DangerButton}" FontAttributes="Bold" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border Style="{StaticResource Card}">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="ادغام اطلاعات دو دستگاه" Style="{StaticResource Title}" />
+                        <Label Style="{StaticResource Caption}"
+                               Text="فایل پشتیبان دستگاه دیگر را انتخاب کنید. اطلاعات فعلی پاک نمی‌شود؛ موارد جدید اضافه می‌شوند، موارد تکراری نادیده گرفته می‌شوند و موارد دارای تعارض برای تصمیم شما نگه داشته می‌شوند." />
+                        <Button Text="ادغام از فایل" Command="{Binding MergeCommand}" Style="{StaticResource SecondaryButton}" FontAttributes="Bold" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" Color="{StaticResource Primary}" />
+            </VerticalStackLayout>
+        </ScrollView>
+        <controls:ToastView />
+    </Grid>
+</views:PageBase>

@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<views:PageBase x:Class="HesabYar.App.Views.PartyDetailPage"
+                xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+                xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+                xmlns:views="clr-namespace:HesabYar.App.Views"
+                xmlns:controls="clr-namespace:HesabYar.App.Controls"
+                x:Name="Root"
+                Title="{Binding Title}">
+    <Grid RowDefinitions="*,Auto" Padding="12,8">
+
+        <CollectionView ItemsSource="{Binding Items}" SelectionMode="None">
+            <CollectionView.Header>
+                <VerticalStackLayout Spacing="10" Margin="0,0,0,8">
+
+                    <!-- person -->
+                    <Border Style="{StaticResource Card}">
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="{Binding Name}" Style="{StaticResource Title}" />
+                            <Label Text="شخص غیرفعال است (سوابق حفظ شده‌اند)" TextColor="{StaticResource Debt}"
+                                   IsVisible="{Binding IsInactive}" Style="{StaticResource Caption}" />
+                            <Label Text="{Binding InfoText}" Style="{StaticResource Caption}" IsVisible="{Binding HasInfo}" />
+                            <FlexLayout Wrap="Wrap" JustifyContent="Start">
+                                <Button Text="ویرایش اطلاعات" Command="{Binding EditPartyCommand}" Style="{StaticResource SecondaryButton}"
+                                        FontSize="13" MinimumHeightRequest="38" Margin="0,0,8,6" />
+                                <Button Text="گردش حساب" Command="{Binding OpenStatementCommand}" Style="{StaticResource SecondaryButton}"
+                                        FontSize="13" MinimumHeightRequest="38" Margin="0,0,8,6" />
+                                <Button Text="فعال‌سازی" Command="{Binding ReactivateCommand}" IsVisible="{Binding IsInactive}"
+                                        Style="{StaticResource SecondaryButton}" FontSize="13" MinimumHeightRequest="38" Margin="0,0,8,6" />
+                                <Button Text="حذف" Command="{Binding DeletePartyCommand}" Style="{StaticResource DangerButton}"
+                                        FontSize="13" MinimumHeightRequest="38" Margin="0,0,8,6" />
+                            </FlexLayout>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <!-- totals -->
+                    <Border Style="{StaticResource Card}">
+                        <VerticalStackLayout Spacing="10">
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                                <VerticalStackLayout Spacing="2">
+                                    <Label Text="{Binding InvoicesLabel}" Style="{StaticResource Caption}" />
+                                    <Label Text="{Binding InvoicesTotalText}" FontAttributes="Bold" />
+                                </VerticalStackLayout>
+                                <VerticalStackLayout Grid.Column="1" Spacing="2">
+                                    <Label Text="{Binding PaymentsLabel}" Style="{StaticResource Caption}" />
+                                    <Label Text="{Binding PaymentsTotalText}" FontAttributes="Bold" />
+                                </VerticalStackLayout>
+                            </Grid>
+                            <Border BackgroundColor="{Binding BalanceBack}" StrokeThickness="0" StrokeShape="RoundRectangle 10" Padding="12">
+                                <VerticalStackLayout Spacing="2">
+                                    <Label Text="مانده حساب" Style="{StaticResource Caption}" />
+                                    <Label Text="{Binding BalanceText}" TextColor="{Binding BalanceColor}" FontSize="22" FontAttributes="Bold" />
+                                    <Label Text="{Binding BalanceSentence}" TextColor="{Binding BalanceColor}" FontSize="13" />
+                                </VerticalStackLayout>
+                            </Border>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <!-- tabs -->
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Button Text="{Binding InvoiceTabText}" Command="{Binding SelectInvoicesCommand}" FontAttributes="Bold">
+                            <Button.Triggers>
+                                <DataTrigger TargetType="Button" Binding="{Binding ShowInvoices}" Value="False">
+                                    <Setter Property="BackgroundColor" Value="{StaticResource PrimaryLight}" />
+                                    <Setter Property="TextColor" Value="{StaticResource Primary}" />
+                                </DataTrigger>
+                            </Button.Triggers>
+                        </Button>
+                        <Button Grid.Column="1" Text="{Binding PaymentTabText}" Command="{Binding SelectPaymentsCommand}"
+                                FontAttributes="Bold" BackgroundColor="{StaticResource PrimaryLight}" TextColor="{StaticResource Primary}">
+                            <Button.Triggers>
+                                <DataTrigger TargetType="Button" Binding="{Binding ShowPayments}" Value="True">
+                                    <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
+                                    <Setter Property="TextColor" Value="White" />
+                                </DataTrigger>
+                            </Button.Triggers>
+                        </Button>
+                    </Grid>
+
+                    <!-- search / filter / sort -->
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Button Text="🔍 جست‌وجو و فیلتر" Command="{Binding ToggleFilterCommand}" Style="{StaticResource SecondaryButton}"
+                                FontSize="13" MinimumHeightRequest="38" />
+                        <Button Grid.Column="1" Text="{Binding SortText, StringFormat='مرتب‌سازی: {0}'}" Command="{Binding ToggleSortCommand}"
+                                Style="{StaticResource SecondaryButton}" FontSize="13" MinimumHeightRequest="38" />
+                    </Grid>
+
+                    <Border Style="{StaticResource Card}" IsVisible="{Binding FilterVisible}">
+                        <VerticalStackLayout Spacing="8">
+                            <SearchBar Placeholder="مبلغ، تاریخ شمسی (مثلاً ۱۴۰۵/۰۸) یا توضیحات" Text="{Binding SearchText}" />
+                            <Label Text="از تاریخ" Style="{StaticResource Caption}" />
+                            <controls:JalaliDateField Date="{Binding FromDate, Mode=TwoWay}" ShowTodayButton="False" />
+                            <Label Text="تا تاریخ" Style="{StaticResource Caption}" />
+                            <controls:JalaliDateField Date="{Binding ToDate, Mode=TwoWay}" ShowTodayButton="False" />
+                            <Button Text="پاک‌کردن فیلترها" Command="{Binding ClearFiltersCommand}" Style="{StaticResource SecondaryButton}"
+                                    FontSize="13" MinimumHeightRequest="38" />
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <Label Text="{Binding ListSummary}" Style="{StaticResource Caption}" />
+                </VerticalStackLayout>
+            </CollectionView.Header>
+
+            <CollectionView.ItemsLayout>
+                <LinearItemsLayout Orientation="Vertical" ItemSpacing="8" />
+            </CollectionView.ItemsLayout>
+            <CollectionView.ItemTemplate>
+                <DataTemplate>
+                    <Border Style="{StaticResource Card}" Margin="0,2">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer
+                                Command="{Binding Source={x:Reference Root}, Path=BindingContext.OpenDocumentCommand}"
+                                CommandParameter="{Binding .}" />
+                        </Border.GestureRecognizers>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                            <VerticalStackLayout Spacing="2">
+                                <Label Text="{Binding DateText}" FontAttributes="Bold" />
+                                <Label Text="{Binding Description}" Style="{StaticResource Caption}" IsVisible="{Binding HasDescription}" LineBreakMode="TailTruncation" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="1" Spacing="2" HorizontalOptions="End">
+                                <Label Text="{Binding AmountText}" FontAttributes="Bold" HorizontalTextAlignment="End" />
+                                <Label Text="{Binding AttachmentText}" Style="{StaticResource Caption}" HorizontalTextAlignment="End" />
+                            </VerticalStackLayout>
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+
+            <CollectionView.Footer>
+                <Label Text="{Binding EmptyText}" IsVisible="{Binding IsEmpty}" Style="{StaticResource Caption}"
+                       HorizontalTextAlignment="Center" Margin="0,24" />
+            </CollectionView.Footer>
+        </CollectionView>
+
+        <Button Grid.Row="1" Text="{Binding AddText}" Command="{Binding AddDocumentCommand}" Margin="0,8,0,0" FontAttributes="Bold" />
+        <controls:ToastView Grid.RowSpan="2" />
+    </Grid>
+</views:PageBase>

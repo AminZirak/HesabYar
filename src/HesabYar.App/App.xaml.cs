@@ -28,7 +28,7 @@ public partial class App : Application
         catch (Exception ex)
         {
             if (Shell.Current != null)
-                await Shell.Current.DisplayAlertAsync("خطا", "باز کردن پایگاه داده ممکن نشد:\n" + ex.Message, "باشه");
+                await Shell.Current.DisplayAlert("خطا", "باز کردن پایگاه داده ممکن نشد:\n" + ex.Message, "باشه");
         }
     }
 }

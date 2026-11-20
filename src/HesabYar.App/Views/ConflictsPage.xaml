@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<views:PageBase x:Class="HesabYar.App.Views.ConflictsPage"
+                xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+                xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+                xmlns:views="clr-namespace:HesabYar.App.Views"
+                xmlns:controls="clr-namespace:HesabYar.App.Controls"
+                x:Name="Root"
+                Title="{Binding Title}">
+    <Grid Padding="12,8">
+        <CollectionView ItemsSource="{Binding Items}" SelectionMode="None">
+            <CollectionView.Header>
+                <Label Style="{StaticResource Caption}" Margin="0,0,0,8"
+                       Text="این موارد در هر دو دستگاه جداگانه ویرایش شده‌اند. برای هر مورد نسخه موردنظر را انتخاب کنید. تا زمان انتخاب، نسخه فعلی شما بدون تغییر می‌ماند." />
+            </CollectionView.Header>
+            <CollectionView.ItemsLayout>
+                <LinearItemsLayout Orientation="Vertical" ItemSpacing="10" />
+            </CollectionView.ItemsLayout>
+            <CollectionView.ItemTemplate>
+                <DataTemplate>
+                    <Border Style="{StaticResource Card}">
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="{Binding TypeLabel}" Style="{StaticResource Title}" />
+
+                            <Label Text="نسخه فعلی (همین دستگاه)" Style="{StaticResource Caption}" />
+                            <Label Text="{Binding Local}" />
+
+                            <BoxView HeightRequest="1" Color="{StaticResource Border}" />
+
+                            <Label Text="نسخه دستگاه دیگر" Style="{StaticResource Caption}" />
+                            <Label Text="{Binding Incoming}" />
+
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="10" Margin="0,4,0,0">
+                                <Button Text="نگه داشتن نسخه فعلی" FontSize="13"
+                                        Style="{StaticResource SecondaryButton}"
+                                        Command="{Binding Source={x:Reference Root}, Path=BindingContext.KeepLocalCommand}"
+                                        CommandParameter="{Binding .}" />
+                                <Button Grid.Column="1" Text="استفاده از نسخه دیگر" FontSize="13"
+                                        Command="{Binding Source={x:Reference Root}, Path=BindingContext.UseIncomingCommand}"
+                                        CommandParameter="{Binding .}" />
+                            </Grid>
+                        </VerticalStackLayout>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+            <CollectionView.Footer>
+                <Label Text="هیچ تعارضی وجود ندارد." IsVisible="{Binding IsEmpty}" Style="{StaticResource Caption}"
+                       HorizontalTextAlignment="Center" Margin="0,30" />
+            </CollectionView.Footer>
+        </CollectionView>
+        <controls:ToastView />
+    </Grid>
+</views:PageBase>
