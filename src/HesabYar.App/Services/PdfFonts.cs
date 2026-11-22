@@ -1,4 +1,3 @@
-using QuestPDF.Drawing;
 
 namespace HesabYar.App.Services;
 
@@ -21,7 +20,7 @@ public static class PdfFonts
                 using var copy = new MemoryStream();
                 await stream.CopyToAsync(copy);
                 copy.Position = 0;
-                FontManager.RegisterFontWithCustomName("Vazirmatn", copy);
+                QuestPDF.Drawing.FontManager.RegisterFontWithCustomName("Vazirmatn", copy);
             }
             catch
             {
