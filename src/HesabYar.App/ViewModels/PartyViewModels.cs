@@ -11,7 +11,7 @@ namespace HesabYar.App.ViewModels;
 
 public sealed class PartyRow
 {
-    public PartyRow(PartyListItem item)
+    public PartyRow(PartyListItem item, PartySide side)
     {
         Item = item;
         Id = item.Id;
@@ -22,7 +22,23 @@ public sealed class PartyRow
         StatusText = item.Balance.StatusText;
         StatusColor = Palette.Text(item.Balance.Status);
         StatusBack = Palette.Back(item.Balance.Status);
+
+        // sales side: a customer who owes us more than the limit (default 200,000,000 Toman) gets a red row
+        IsHighDebt = side == PartySide.Sales && item.Balance.Status == BalanceStatus.OwedToUs &&
+                     item.Balance.Amount > AppTerms.HighDebtThreshold;
+        RowBack = IsHighDebt ? Palette.DebtLight : Palette.RowNormal;
+        RowStroke = IsHighDebt ? Palette.Debt : Palette.RowNormalStroke;
+        if (IsHighDebt)
+        {
+            StatusColor = Palette.Debt;
+            StatusBack = Colors.White;
+        }
     }
+
+    public bool IsHighDebt { get; }
+    public double RowStrokeWidth => IsHighDebt ? 2 : 1;
+    public Color RowBack { get; }
+    public Color RowStroke { get; }
 
     public PartyListItem Item { get; }
     public string Id { get; }
@@ -32,8 +48,8 @@ public sealed class PartyRow
     public bool IsInactive => !IsActive;
     public string BalanceText { get; }
     public string StatusText { get; }
-    public Color StatusColor { get; }
-    public Color StatusBack { get; }
+    public Color StatusColor { get; private set; }
+    public Color StatusBack { get; private set; }
 }
 
 public sealed partial class PartyListViewModel : BaseViewModel, IQueryAttributable
@@ -70,7 +86,7 @@ public sealed partial class PartyListViewModel : BaseViewModel, IQueryAttributab
     {
         var list = await _parties.GetListAsync(Side, SearchText, ShowInactive);
         Items.Clear();
-        foreach (var i in list) Items.Add(new PartyRow(i));
+        foreach (var i in list) Items.Add(new PartyRow(i, Side));
         IsEmpty = Items.Count == 0;
     }
 

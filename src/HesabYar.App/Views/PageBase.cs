@@ -27,6 +27,9 @@ public abstract class PageBase : ContentPage
     /// <summary>The dashboard is the root page and has nothing to go back to.</summary>
     protected virtual bool ShowBackButton => true;
 
+    /// <summary>The gear icon (top-left in the right-to-left layout) opens the settings page.</summary>
+    protected virtual bool ShowSettingsButton => true;
+
     private View BuildTitleBar()
     {
         var title = new Label
@@ -74,6 +77,25 @@ public abstract class PageBase : ContentPage
             };
             ToolTipProperties.SetText(back, "بازگشت (Esc)");
             bar.Add(back, 0);
+        }
+
+        if (ShowSettingsButton)
+        {
+            var gear = new Button
+            {
+                Text = "⚙",
+                FontSize = 22,
+                TextColor = Colors.White,
+                BackgroundColor = Colors.Transparent,
+                Padding = new Thickness(8, 0),
+                MinimumHeightRequest = 36,
+                MinimumWidthRequest = 44,
+                HorizontalOptions = LayoutOptions.End,
+                VerticalOptions = LayoutOptions.Center,
+                Command = new Command(async () => await Nav.GoAsync(Nav.Settings))
+            };
+            ToolTipProperties.SetText(gear, "تنظیمات");
+            bar.Add(gear, 2);
         }
         return bar;
     }

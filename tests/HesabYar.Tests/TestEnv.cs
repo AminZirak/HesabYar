@@ -18,6 +18,8 @@ public sealed class TestEnv : IDisposable
     public ReportService Reports { get; }
     public BackupService Backup { get; }
     public ConflictService Conflicts { get; }
+    public ExpenseService Expenses { get; }
+    public SettingsService Settings { get; }
 
     private TestEnv()
     {
@@ -30,6 +32,9 @@ public sealed class TestEnv : IDisposable
         Reports = new ReportService(Db, Ledger, Parties, Dates);
         Backup = new BackupService(Db, Paths);
         Conflicts = new ConflictService(Db, Dates);
+        Expenses = new ExpenseService(Db, Dates);
+        Settings = new SettingsService(Db);
+        AppTerms.Reset();
     }
 
     public static async Task<TestEnv> CreateAsync()

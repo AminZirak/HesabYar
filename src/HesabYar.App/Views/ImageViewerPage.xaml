@@ -5,7 +5,24 @@
                 xmlns:views="clr-namespace:HesabYar.App.Views"
                 BackgroundColor="Black"
                 Title="{Binding Title}">
-    <ScrollView Orientation="Both">
-        <Image Source="{Binding Source}" Aspect="AspectFit" HorizontalOptions="Center" VerticalOptions="Center" />
-    </ScrollView>
+    <Grid x:Name="Host" SizeChanged="OnHostSizeChanged">
+        <ScrollView x:Name="Scroller" Orientation="Both"
+                    HorizontalScrollBarVisibility="Default" VerticalScrollBarVisibility="Default">
+            <Image x:Name="Pic" Source="{Binding Source}" Aspect="AspectFit"
+                   HorizontalOptions="Center" VerticalOptions="Center" />
+        </ScrollView>
+
+        <!-- zoom buttons: bottom-right of the screen (the grid is left-to-right so "End" is the physical right) -->
+        <HorizontalStackLayout FlowDirection="LeftToRight" HorizontalOptions="End" VerticalOptions="End"
+                               Spacing="10" Margin="0,0,16,16">
+            <Button x:Name="ZoomOutButton" Text="−" Clicked="OnZoomOut" WidthRequest="52" HeightRequest="52"
+                    MinimumHeightRequest="52" Padding="0" CornerRadius="26" FontSize="26" FontAttributes="Bold"
+                    BackgroundColor="#CC1F4E79" TextColor="White" />
+            <Label x:Name="ZoomLabel" Text="۱۰۰٪" TextColor="White" VerticalOptions="Center" FontSize="13"
+                   WidthRequest="48" HorizontalTextAlignment="Center" />
+            <Button x:Name="ZoomInButton" Text="+" Clicked="OnZoomIn" WidthRequest="52" HeightRequest="52"
+                    MinimumHeightRequest="52" Padding="0" CornerRadius="26" FontSize="26" FontAttributes="Bold"
+                    BackgroundColor="#CC1F4E79" TextColor="White" />
+        </HorizontalStackLayout>
+    </Grid>
 </views:PageBase>

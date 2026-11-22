@@ -17,5 +17,8 @@ public partial class AppShell : Shell
         Routing.RegisterRoute(Nav.Reports, typeof(ReportsPage));
         Routing.RegisterRoute(Nav.Backup, typeof(BackupPage));
         Routing.RegisterRoute(Nav.Conflicts, typeof(ConflictsPage));
+        Routing.RegisterRoute(Nav.Expenses, typeof(ExpenseListPage));
+        Routing.RegisterRoute(Nav.ExpenseEdit, typeof(ExpenseEditPage));
+        Routing.RegisterRoute(Nav.Settings, typeof(SettingsPage));
     }
 }

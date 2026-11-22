@@ -11,6 +11,8 @@ public static class Palette
     public static readonly Color DebtLight = Color.FromArgb("#FDECEA");
     public static readonly Color Credit = Color.FromArgb("#2E7D32");
     public static readonly Color CreditLight = Color.FromArgb("#E8F5E9");
+    public static readonly Color RowNormal = Colors.White;
+    public static readonly Color RowNormalStroke = Color.FromArgb("#E1E6EB");
     public static readonly Color Settled = Color.FromArgb("#6B7785");
     public static readonly Color SettledLight = Color.FromArgb("#EEF1F4");
 
@@ -81,6 +83,9 @@ public static class Nav
     public const string Reports = "reports";
     public const string Backup = "backup";
     public const string Conflicts = "conflicts";
+    public const string Expenses = "expenses";
+    public const string ExpenseEdit = "expenseEdit";
+    public const string Settings = "settings";
 
     public static Task GoAsync(string route, params (string Key, object Value)[] args)
     {

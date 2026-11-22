@@ -10,7 +10,8 @@ public enum ReportType
     SalesInRange = 2,
     DebtToWholesalers = 3,
     ReceivablesFromCustomers = 4,
-    AccountStatement = 5
+    AccountStatement = 5,
+    CustomerList = 6
 }
 
 public sealed class ReportRequest
@@ -94,6 +95,7 @@ public sealed class ReportService
         ReportType.DebtToWholesalers => BuildOutstandingAsync(PartySide.Purchase),
         ReportType.ReceivablesFromCustomers => BuildOutstandingAsync(PartySide.Sales),
         ReportType.AccountStatement => BuildStatementAsync(r),
+        ReportType.CustomerList => BuildCustomerListAsync(),
         _ => throw new ArgumentOutOfRangeException(nameof(r))
     };
 
@@ -133,7 +135,7 @@ public sealed class ReportService
         };
         t.Columns.Add(new ReportColumn { Header = "تاریخ", Weight = 1.2 });
         t.Columns.Add(new ReportColumn { Header = side.PartyTitle(), Weight = 2 });
-        t.Columns.Add(new ReportColumn { Header = "مبلغ (تومان)", IsNumeric = true, Weight = 1.5 });
+        t.Columns.Add(new ReportColumn { Header = $"مبلغ ({AppTerms.Currency})", IsNumeric = true, Weight = 1.5 });
         t.Columns.Add(new ReportColumn { Header = "توضیحات", Weight = 3 });
 
         t.Rows = invoices.OrderByDescending(d => d.Date).ThenByDescending(d => d.CreatedAt).Select(d => new ReportRow
@@ -188,7 +190,7 @@ public sealed class ReportService
         t.Columns.Add(new ReportColumn { Header = side.PartyTitle(), Weight = 2.5 });
         t.Columns.Add(new ReportColumn { Header = "جمع فاکتورها", IsNumeric = true, Weight = 1.6 });
         t.Columns.Add(new ReportColumn { Header = side == PartySide.Purchase ? "جمع پرداخت‌ها" : "جمع دریافت‌ها", IsNumeric = true, Weight = 1.6 });
-        t.Columns.Add(new ReportColumn { Header = "مانده (تومان)", IsNumeric = true, Weight = 1.6 });
+        t.Columns.Add(new ReportColumn { Header = $"مانده ({AppTerms.Currency})", IsNumeric = true, Weight = 1.6 });
 
         t.Rows = items.OrderByDescending(i => i.Balance.Amount).Select(i => new ReportRow
         {
@@ -199,6 +201,38 @@ public sealed class ReportService
 
         t.Summary.Add((side == PartySide.Purchase ? "تعداد عمده‌فروشان طلبکار" : "تعداد مشتریان بدهکار", TextTools.FormatInt(items.Count)));
         t.Summary.Add((side == PartySide.Purchase ? "مجموع بدهی ما" : "مجموع طلب ما", TextTools.FormatToman(items.Sum(i => i.Balance.Amount))));
+        return t;
+    }
+
+    // ---- 6: customers' contact list ----
+
+    private async Task<ReportTable> BuildCustomerListAsync()
+    {
+        var parties = await _db.Connection.QueryAsync<Party>(
+            "SELECT p.* FROM Parties p WHERE p.IsDeleted = 0 AND EXISTS (" +
+            "SELECT 1 FROM PartyRoles r WHERE r.PartyId = p.Id AND r.Role = ? AND r.IsDeleted = 0 AND r.IsActive = 1)",
+            (int)PartyRoleType.Customer);
+        parties = parties.OrderBy(p => p.Name, StringComparer.CurrentCulture).ToList();
+
+        var t = new ReportTable
+        {
+            Title = $"فهرست {AppTerms.Customers}",
+            Subtitle = "نام، شماره تماس و آدرس"
+        };
+        t.Columns.Add(new ReportColumn { Header = "نام", Weight = 2 });
+        t.Columns.Add(new ReportColumn { Header = "موبایل", Weight = 1.5 });
+        t.Columns.Add(new ReportColumn { Header = "تلفن ثابت", Weight = 1.5 });
+        t.Columns.Add(new ReportColumn { Header = "آدرس", Weight = 4 });
+
+        t.Rows = parties.Select(p => new ReportRow
+        {
+            Cells = new[] { p.Name, TextTools.ToPersianDigits(p.Mobile), TextTools.ToPersianDigits(p.Phone), p.Address ?? "" },
+            // phone numbers stay text so Excel keeps the leading zero
+            Values = new object?[] { p.Name, TextTools.ToLatinDigits(p.Mobile), TextTools.ToLatinDigits(p.Phone), p.Address ?? "" },
+            Ref = new ReportRef(true, PartySide.Sales, DocKind.SalesInvoice, p.Id)
+        }).ToList();
+
+        t.Summary.Add(("تعداد", TextTools.FormatInt(parties.Count)));
         return t;
     }
 

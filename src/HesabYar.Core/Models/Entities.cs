@@ -63,6 +63,16 @@ public abstract class FinancialDocument : BaseEntity
 [Table("Payments")] public class Payment : FinancialDocument { }
 [Table("Receipts")] public class Receipt : FinancialDocument { }
 
+/// <summary>A business expense (rent, fuel, wages...). Amount is whole Toman.</summary>
+[Table("Expenses")]
+public class Expense : BaseEntity
+{
+    public string Title { get; set; } = "";
+    public long Amount { get; set; }
+    public DateTime Date { get; set; }
+    public string? Notes { get; set; }
+}
+
 [Table("Attachments")]
 public class Attachment : BaseEntity
 {

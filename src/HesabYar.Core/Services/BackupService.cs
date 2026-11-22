@@ -109,6 +109,8 @@ public sealed class BackupService
             foreach (var kind in Enum.GetValues<DocKind>())
                 manifest.Counts[kind.TableName()] = await conn.ExecuteScalarAsync<int>($"SELECT COUNT(*) FROM {kind.TableName()} WHERE IsDeleted = 0");
 
+            manifest.Counts["Expenses"] = await conn.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM Expenses WHERE IsDeleted = 0");
+
             var atts = await conn.QueryAsync<Attachment>("SELECT * FROM Attachments WHERE IsDeleted = 0");
             manifest.Counts["Attachments"] = atts.Count;
             var files = new List<(string Name, string Path)>();
@@ -350,6 +352,7 @@ public sealed class BackupService
                 MergeTable<SalesInvoice>(local, inc, result, "فاکتورهای فروش");
                 MergeTable<Payment>(local, inc, result, "پرداخت‌ها");
                 MergeTable<Receipt>(local, inc, result, "دریافت‌ها");
+                MergeTable<Expense>(local, inc, result, "هزینه‌ها");
                 MergeTable<Attachment>(local, inc, result, "تصاویر پیوست");
 
                 // bring over image files that are not here yet

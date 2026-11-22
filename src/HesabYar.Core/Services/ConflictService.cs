@@ -94,6 +94,7 @@ public sealed class ConflictService
         if (t == typeof(SalesInvoice)) return await _db.Connection.FindAsync<SalesInvoice>(id);
         if (t == typeof(Payment)) return await _db.Connection.FindAsync<Payment>(id);
         if (t == typeof(Receipt)) return await _db.Connection.FindAsync<Receipt>(id);
+        if (t == typeof(Expense)) return await _db.Connection.FindAsync<Expense>(id);
         if (t == typeof(Attachment)) return await _db.Connection.FindAsync<Attachment>(id);
         return null;
     }
@@ -106,6 +107,7 @@ public sealed class ConflictService
         nameof(SalesInvoice) => typeof(SalesInvoice),
         nameof(Payment) => typeof(Payment),
         nameof(Receipt) => typeof(Receipt),
+        nameof(Expense) => typeof(Expense),
         nameof(Attachment) => typeof(Attachment),
         _ => null
     };
@@ -118,6 +120,7 @@ public sealed class ConflictService
         nameof(SalesInvoice) => JsonSerializer.Deserialize<SalesInvoice>(json),
         nameof(Payment) => JsonSerializer.Deserialize<Payment>(json),
         nameof(Receipt) => JsonSerializer.Deserialize<Receipt>(json),
+        nameof(Expense) => JsonSerializer.Deserialize<Expense>(json),
         nameof(Attachment) => JsonSerializer.Deserialize<Attachment>(json),
         _ => null
     };
@@ -130,6 +133,7 @@ public sealed class ConflictService
         nameof(SalesInvoice) => "فاکتور فروش",
         nameof(Payment) => "پرداخت",
         nameof(Receipt) => "دریافت",
+        nameof(Expense) => "هزینه",
         nameof(Attachment) => "تصویر پیوست",
         _ => type
     };
@@ -150,6 +154,9 @@ public sealed class ConflictService
             case FinancialDocument d:
                 return $"{Name(d.PartyId)} | {_dates.Format(d.Date)} | {TextTools.FormatToman(d.Amount)}" +
                        $"{(string.IsNullOrWhiteSpace(d.Description) ? "" : " | " + d.Description)}{state}";
+            case Expense x:
+                return $"{x.Title} | {_dates.Format(x.Date)} | {TextTools.FormatToman(x.Amount)}" +
+                       $"{(string.IsNullOrWhiteSpace(x.Notes) ? "" : " | " + x.Notes)}{state}";
             case Attachment a:
                 return $"{a.OriginalName ?? a.FileName}{state}";
             default:

@@ -15,7 +15,7 @@
                 <Label Text="تاریخ (شمسی) *" Style="{StaticResource Caption}" />
                 <controls:JalaliDateField Date="{Binding Date, Mode=TwoWay}" />
 
-                <Label Text="مبلغ (تومان) *" Style="{StaticResource Caption}" />
+                <Label Text="مبلغ *" Style="{StaticResource Caption}" />
                 <controls:InputField Text="{Binding AmountText}" Keyboard="Numeric" Placeholder="مثلاً ۱۲۵۰۰۰۰" MaxLength="20" />
                 <Label Text="{Binding AmountHint}" Style="{StaticResource Caption}" TextColor="{StaticResource Primary}"
                        IsVisible="{Binding AmountHint, Converter={StaticResource HasText}}" />

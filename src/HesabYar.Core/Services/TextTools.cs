@@ -38,7 +38,7 @@ public static class TextTools
         return ToPersianDigits(s);
     }
 
-    public static string FormatToman(long amount) => FormatAmount(amount) + " تومان";
+    public static string FormatToman(long amount) => FormatAmount(amount) + " " + AppTerms.Currency;
 
     public static string FormatInt(int n) => ToPersianDigits(n.ToString(CultureInfo.InvariantCulture));
 

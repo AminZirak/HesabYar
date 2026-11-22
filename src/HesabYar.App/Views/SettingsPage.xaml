@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<views:PageBase x:Class="HesabYar.App.Views.SettingsPage"
+                xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+                xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+                xmlns:views="clr-namespace:HesabYar.App.Views"
+                xmlns:controls="clr-namespace:HesabYar.App.Controls"
+                Title="{Binding Title}">
+    <Grid>
+        <ScrollView>
+            <VerticalStackLayout Padding="16" Spacing="10" MaximumWidthRequest="700" HorizontalOptions="Fill">
+                <Label Text="متن‌های برنامه را اینجا تغییر دهید. اگر یک کادر را خالی بگذارید، متن پیش‌فرض استفاده می‌شود."
+                       Style="{StaticResource Caption}" />
+
+                <VerticalStackLayout BindableLayout.ItemsSource="{Binding Items}" Spacing="10">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate>
+                            <VerticalStackLayout Spacing="6">
+                                <Label Text="{Binding Group}" IsVisible="{Binding ShowGroup}" Style="{StaticResource Title}" Margin="0,12,0,0" />
+                                <Label Text="{Binding Label}" Style="{StaticResource Caption}" />
+                                <controls:InputField Text="{Binding Value, Mode=TwoWay}" Keyboard="{Binding Keyboard}" MaxLength="{Binding MaxLength}" />
+                                <Label Text="{Binding Hint}" IsVisible="{Binding HasHint}" Style="{StaticResource Caption}" />
+                            </VerticalStackLayout>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+
+                <Grid ColumnDefinitions="2*,*" ColumnSpacing="10" Margin="0,16,0,0">
+                    <Button Text="ذخیره تنظیمات" Command="{Binding SaveCommand}" FontAttributes="Bold" />
+                    <Button Grid.Column="1" Text="پیش‌فرض" Command="{Binding ResetCommand}" Style="{StaticResource DangerButton}" />
+                </Grid>
+                <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" Color="{StaticResource Primary}" />
+            </VerticalStackLayout>
+        </ScrollView>
+        <controls:ToastView />
+    </Grid>
+</views:PageBase>

@@ -25,6 +25,18 @@ public sealed class SideSummary
     public int SettledParties { get; init; }
 }
 
+/// <summary>Business-wide totals. Profit = sales invoices − purchase invoices − expenses.</summary>
+public sealed class Overview
+{
+    public int PurchaseCount { get; init; }
+    public long PurchaseTotal { get; init; }
+    public int SalesCount { get; init; }
+    public long SalesTotal { get; init; }
+    public int ExpenseCount { get; init; }
+    public long ExpenseTotal { get; init; }
+    public long Profit => SalesTotal - PurchaseTotal - ExpenseTotal;
+}
+
 /// <summary>Aggregate queries. Every balance in the app is produced through <see cref="BalanceCalculator"/>.</summary>
 public sealed class LedgerService
 {
@@ -95,6 +107,21 @@ public sealed class LedgerService
     {
         var t = await GetPartyTotalsAsync(partyId, side);
         return BalanceCalculator.Compute(side, t.InvoiceTotal, t.PaymentTotal);
+    }
+
+    public async Task<Overview> GetOverviewAsync()
+    {
+        async Task<(int, long)> Sum(string table)
+        {
+            var rows = await _db.Connection.QueryAsync<TotalRow>(
+                $"SELECT '' AS PartyId, COUNT(*) AS Cnt, COALESCE(SUM(Amount), 0) AS Total FROM {table} WHERE IsDeleted = 0");
+            var r = rows.First();
+            return (r.Cnt, r.Total);
+        }
+        var (pc, pt) = await Sum("PurchaseInvoices");
+        var (sc, st) = await Sum("SalesInvoices");
+        var (ec, et) = await Sum("Expenses");
+        return new Overview { PurchaseCount = pc, PurchaseTotal = pt, SalesCount = sc, SalesTotal = st, ExpenseCount = ec, ExpenseTotal = et };
     }
 
     public async Task<SideSummary> GetSideSummaryAsync(PartySide side)

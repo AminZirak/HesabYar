@@ -67,7 +67,8 @@ public sealed partial class ReportsViewModel : BaseViewModel, IQueryAttributable
             new(ReportType.SalesInRange, "گزارش فروش در بازه زمانی"),
             new(ReportType.DebtToWholesalers, "گزارش بدهی به عمده‌فروشان"),
             new(ReportType.ReceivablesFromCustomers, "گزارش طلب از مشتریان"),
-            new(ReportType.AccountStatement, "گزارش گردش حساب یک شخص")
+            new(ReportType.AccountStatement, "گزارش گردش حساب یک شخص"),
+            new(ReportType.CustomerList, "فهرست مشتریان (نام، تلفن، آدرس)")
         };
         SideOptions = new List<string> { "عمده‌فروشان (خرید)", "مشتریان (فروش)" };
     }

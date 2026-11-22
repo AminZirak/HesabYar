@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<views:PageBase x:Class="HesabYar.App.Views.ExpenseEditPage"
+                xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+                xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+                xmlns:views="clr-namespace:HesabYar.App.Views"
+                xmlns:controls="clr-namespace:HesabYar.App.Controls"
+                Title="{Binding Title}">
+    <Grid>
+        <ScrollView>
+            <VerticalStackLayout Padding="16" Spacing="12" MaximumWidthRequest="700" HorizontalOptions="Fill">
+
+                <Label Text="موضوع *" Style="{StaticResource Caption}" />
+                <controls:InputField Text="{Binding Subject}" Placeholder="مثلاً اجاره، حقوق، سوخت" MaxLength="150" />
+
+                <Label Text="مبلغ *" Style="{StaticResource Caption}" />
+                <controls:InputField Text="{Binding AmountText}" Keyboard="Numeric" Placeholder="مثلاً ۱۲۵۰۰۰۰" MaxLength="20" />
+                <Label Text="{Binding AmountHint}" Style="{StaticResource Caption}" TextColor="{StaticResource Primary}"
+                       IsVisible="{Binding AmountHint, Converter={StaticResource HasText}}" />
+
+                <Label Text="تاریخ (شمسی) *" Style="{StaticResource Caption}" />
+                <controls:JalaliDateField Date="{Binding Date, Mode=TwoWay}" />
+
+                <Label Text="توضیحات" Style="{StaticResource Caption}" />
+                <controls:InputField Text="{Binding Notes}" IsMultiline="True" />
+
+                <Label Text="{Binding ErrorText}" TextColor="{StaticResource Debt}"
+                       IsVisible="{Binding ErrorText, Converter={StaticResource HasText}}" />
+
+                <Grid ColumnDefinitions="2*,*" ColumnSpacing="10" Margin="0,6,0,0">
+                    <Button Text="ذخیره" Command="{Binding SaveCommand}" FontAttributes="Bold" />
+                    <Button Grid.Column="1" Text="انصراف" Command="{Binding CancelCommand}" Style="{StaticResource SecondaryButton}" />
+                </Grid>
+                <Button Text="حذف این هزینه" Command="{Binding DeleteCommand}" IsVisible="{Binding CanDelete}"
+                        Style="{StaticResource DangerButton}" />
+            </VerticalStackLayout>
+        </ScrollView>
+        <controls:ToastView />
+    </Grid>
+</views:PageBase>

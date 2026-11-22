@@ -35,6 +35,8 @@ public static class MauiProgram
         builder.Services.AddSingleton<BackupService>();
         builder.Services.AddSingleton<ConflictService>();
         builder.Services.AddSingleton<FileService>();
+        builder.Services.AddSingleton<ExpenseService>();
+        builder.Services.AddSingleton<SettingsService>();
 
         // ---- view models and pages ----
         builder.Services.AddTransient<DashboardViewModel>();
@@ -57,6 +59,12 @@ public static class MauiProgram
         builder.Services.AddTransient<BackupPage>();
         builder.Services.AddTransient<ConflictsViewModel>();
         builder.Services.AddTransient<ConflictsPage>();
+        builder.Services.AddTransient<ExpenseListViewModel>();
+        builder.Services.AddTransient<ExpenseListPage>();
+        builder.Services.AddTransient<ExpenseEditViewModel>();
+        builder.Services.AddTransient<ExpenseEditPage>();
+        builder.Services.AddTransient<SettingsViewModel>();
+        builder.Services.AddTransient<SettingsPage>();
 
         // Text boxes are drawn inside our own outlined border (see InputStyle), so remove the platform's own frame.
 #if ANDROID

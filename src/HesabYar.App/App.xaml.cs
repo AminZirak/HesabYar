@@ -24,6 +24,7 @@ public partial class App : Application
         try
         {
             await _services.GetRequiredService<Database>().InitializeAsync();
+            await _services.GetRequiredService<HesabYar.Core.Services.SettingsService>().LoadAsync();
         }
         catch (Exception ex)
         {

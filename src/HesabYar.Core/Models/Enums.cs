@@ -1,3 +1,5 @@
+using HesabYar.Core.Services;
+
 namespace HesabYar.Core.Models;
 
 /// <summary>Which half of the app: purchases (wholesalers) or sales (customers).</summary>
@@ -74,13 +76,13 @@ public static class ModelExtensions
     };
 
     public static string PartyTitle(this PartySide side) =>
-        side == PartySide.Purchase ? "عمده‌فروش" : "مشتری";
+        side == PartySide.Purchase ? AppTerms.Wholesaler : AppTerms.Customer;
 
     public static string PartyTitlePlural(this PartySide side) =>
-        side == PartySide.Purchase ? "عمده‌فروشان" : "مشتریان";
+        side == PartySide.Purchase ? AppTerms.Wholesalers : AppTerms.Customers;
 
     public static string SideTitle(this PartySide side) =>
-        side == PartySide.Purchase ? "خرید" : "فروش";
+        side == PartySide.Purchase ? AppTerms.PurchaseName : AppTerms.SalesName;
 
     public static Type EntityType(this DocKind kind) => kind switch
     {
