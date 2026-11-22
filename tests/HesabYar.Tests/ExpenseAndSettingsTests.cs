@@ -267,6 +267,15 @@ public class CustomerReportAndSettingsTests
     }
 
     [Fact]
+    public async Task Subtitle_has_no_length_limit()
+    {
+        using var e = await TestEnv.CreateAsync();
+        var longText = new string('ا', 5000);
+        await e.Settings.SaveAsync(new Dictionary<string, string> { [SettingsService.KSubtitle] = longText });
+        Assert.Equal(longText, e.Settings.Get(SettingsService.KSubtitle));
+    }
+
+    [Fact]
     public async Task Too_long_text_is_rejected_and_unknown_keys_ignored()
     {
         using var e = await TestEnv.CreateAsync();

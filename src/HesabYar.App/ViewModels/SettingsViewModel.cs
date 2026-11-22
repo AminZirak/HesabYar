@@ -28,7 +28,7 @@ public sealed partial class SettingItem : ObservableObject
     public bool ShowGroup { get; }
     public bool HasHint => !string.IsNullOrEmpty(Hint);
     public Keyboard Keyboard => IsNumeric ? Keyboard.Numeric : Keyboard.Default;
-    public int MaxLength => IsNumeric ? 20 : SettingsService.MaxTextLength;
+    public int MaxLength => IsNumeric ? 20 : Key == SettingsService.KSubtitle ? int.MaxValue : SettingsService.MaxTextLength;
 
     [ObservableProperty] private string _value = "";
 }

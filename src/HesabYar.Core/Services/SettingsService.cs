@@ -124,7 +124,7 @@ public sealed class SettingsService
                 clean[key] = n.ToString();
                 continue;
             }
-            if (text.Length > MaxTextLength)
+            if (key != KSubtitle && text.Length > MaxTextLength) // the subtitle has no length limit
                 throw new Infrastructure.UserException($"هر متن حداکثر {MaxTextLength} حرف می‌تواند باشد.");
             clean[key] = text.Length == 0 ? Defaults[key] : text;
         }
