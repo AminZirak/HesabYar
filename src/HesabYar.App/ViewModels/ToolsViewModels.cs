@@ -12,7 +12,31 @@ namespace HesabYar.App.ViewModels;
 //  Reports
 // =====================================================================
 
-public sealed record ReportTypeOption(ReportType Type, string Title);
+/// <summary>One selectable report "tile" on the reports page.</summary>
+public sealed partial class ReportTypeOption : ObservableObject
+{
+    public ReportTypeOption(ReportType type, string icon, string title, string description)
+    {
+        Type = type;
+        Icon = icon;
+        Title = title;
+        Description = description;
+    }
+
+    public ReportType Type { get; }
+    public string Icon { get; }
+    public string Title { get; }
+    public string Description { get; }
+
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(TileBack), nameof(TileStroke), nameof(TileStrokeWidth), nameof(TitleColor), nameof(CheckMark))]
+    private bool _isSelected;
+
+    public Color TileBack => IsSelected ? Color.FromArgb("#E3EDF7") : Colors.White;
+    public Color TileStroke => IsSelected ? Color.FromArgb("#1F4E79") : Color.FromArgb("#DCE3EA");
+    public double TileStrokeWidth => IsSelected ? 2 : 1;
+    public Color TitleColor => IsSelected ? Color.FromArgb("#1F4E79") : Color.FromArgb("#1B2733");
+    public string CheckMark => IsSelected ? "✓" : "";
+}
 
 public sealed record PartyOption(string Id, string Name);
 
@@ -63,12 +87,12 @@ public sealed partial class ReportsViewModel : BaseViewModel, IQueryAttributable
         Title = "گزارش‌ها";
         TypeOptions = new List<ReportTypeOption>
         {
-            new(ReportType.PurchasesInRange, "گزارش خرید در بازه زمانی"),
-            new(ReportType.SalesInRange, "گزارش فروش در بازه زمانی"),
-            new(ReportType.DebtToWholesalers, "گزارش بدهی به عمده‌فروشان"),
-            new(ReportType.ReceivablesFromCustomers, "گزارش طلب از مشتریان"),
-            new(ReportType.AccountStatement, "گزارش گردش حساب یک شخص"),
-            new(ReportType.CustomerList, "فهرست مشتریان (نام، تلفن، آدرس)")
+            new(ReportType.PurchasesInRange, "🛒", "گزارش خرید", "فاکتورهای خرید در یک بازه زمانی"),
+            new(ReportType.SalesInRange, "🏷", "گزارش فروش", "فاکتورهای فروش در یک بازه زمانی"),
+            new(ReportType.DebtToWholesalers, "📤", "بدهی به عمده‌فروشان", "هر عمده‌فروش چقدر از ما طلب دارد"),
+            new(ReportType.ReceivablesFromCustomers, "📥", "طلب از مشتریان", "هر مشتری چقدر به ما بدهکار است"),
+            new(ReportType.AccountStatement, "📒", "گردش حساب یک شخص", "فاکتورها و پرداخت‌های یک عمده‌فروش یا مشتری"),
+            new(ReportType.CustomerList, "👥", "فهرست مشتریان", "نام، موبایل، تلفن و آدرس مشتریان (مناسب برای Excel)")
         };
         SideOptions = new List<string> { "عمده‌فروشان (خرید)", "مشتریان (فروش)" };
     }
@@ -81,6 +105,15 @@ public sealed partial class ReportsViewModel : BaseViewModel, IQueryAttributable
     public ObservableCollection<string> SortColumns { get; } = new();
 
     [ObservableProperty] private int _typeIndex;
+    [ObservableProperty] private string _selectedTypeTitle = "";
+
+    [RelayCommand]
+    private void SelectType(ReportTypeOption? option)
+    {
+        if (option == null) return;
+        var i = TypeOptions.IndexOf(option);
+        if (i >= 0) TypeIndex = i;
+    }
     [ObservableProperty] private int _sideIndex;
     [ObservableProperty] private PartyOption? _selectedParty;
     [ObservableProperty] private DateTime? _fromDate;
@@ -141,6 +174,8 @@ public sealed partial class ReportsViewModel : BaseViewModel, IQueryAttributable
     private void UpdateModeFlags()
     {
         var type = CurrentType;
+        foreach (var o in TypeOptions) o.IsSelected = o.Type == type;
+        SelectedTypeTitle = TypeOptions[Math.Max(0, TypeIndex)].Title;
         IsStatement = type == ReportType.AccountStatement;
         UsesDates = type is ReportType.PurchasesInRange or ReportType.SalesInRange or ReportType.AccountStatement;
     }

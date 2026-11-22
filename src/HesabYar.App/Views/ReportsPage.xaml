@@ -13,9 +13,31 @@
 
                     <Border Style="{StaticResource Card}">
                         <VerticalStackLayout Spacing="8">
-                            <Label Text="نوع گزارش" Style="{StaticResource Caption}" />
-                            <Picker ItemsSource="{Binding TypeOptions}" ItemDisplayBinding="{Binding Title}"
-                                    SelectedIndex="{Binding TypeIndex, Mode=TwoWay}" />
+                            <Label Text="۱. نوع گزارش را انتخاب کنید" Style="{StaticResource Title}" FontSize="16" />
+                            <VerticalStackLayout BindableLayout.ItemsSource="{Binding TypeOptions}" Spacing="8">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border StrokeShape="RoundRectangle 12" Padding="12,10"
+                                                BackgroundColor="{Binding TileBack}" Stroke="{Binding TileStroke}"
+                                                StrokeThickness="{Binding TileStrokeWidth}">
+                                            <Border.GestureRecognizers>
+                                                <TapGestureRecognizer
+                                                    Command="{Binding Source={x:Reference Root}, Path=BindingContext.SelectTypeCommand}"
+                                                    CommandParameter="{Binding .}" />
+                                            </Border.GestureRecognizers>
+                                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                                                <Label Text="{Binding Icon}" FontSize="26" VerticalOptions="Center" />
+                                                <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                                    <Label Text="{Binding Title}" FontAttributes="Bold" TextColor="{Binding TitleColor}" />
+                                                    <Label Text="{Binding Description}" Style="{StaticResource Caption}" />
+                                                </VerticalStackLayout>
+                                                <Label Grid.Column="2" Text="{Binding CheckMark}" FontSize="20" FontAttributes="Bold"
+                                                       TextColor="{StaticResource Primary}" VerticalOptions="Center" />
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </VerticalStackLayout>
 
                             <VerticalStackLayout IsVisible="{Binding IsStatement}" Spacing="8">
                                 <Label Text="بخش" Style="{StaticResource Caption}" />
@@ -32,7 +54,7 @@
                                 <controls:JalaliDateField Date="{Binding ToDate, Mode=TwoWay}" />
                             </VerticalStackLayout>
 
-                            <Button Text="ساخت گزارش" Command="{Binding GenerateCommand}" FontAttributes="Bold" />
+                            <Button Text="{Binding SelectedTypeTitle, StringFormat='ساخت «{0}»'}" Command="{Binding GenerateCommand}" FontAttributes="Bold" Margin="0,6,0,0" />
                             <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" Color="{StaticResource Primary}" />
                         </VerticalStackLayout>
                     </Border>
