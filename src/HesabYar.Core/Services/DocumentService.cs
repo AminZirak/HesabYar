@@ -20,6 +20,12 @@ public sealed class DocumentInput
     public long Amount { get; set; }
     public string? Description { get; set; }
     public List<NewAttachment> NewFiles { get; set; } = new();
+
+    /// <summary>
+    /// Receipts only: the wholesaler whose account the customer paid into. Creates (or keeps in sync) a mirror
+    /// payment in that wholesaler's account. Null/empty removes an existing mirror.
+    /// </summary>
+    public string? LinkedPartyId { get; set; }
     public List<string> RemovedAttachmentIds { get; set; } = new();
 }
 
@@ -42,6 +48,16 @@ public sealed class DocumentItem
     public long Amount { get; init; }
     public string? Description { get; init; }
     public int AttachmentCount { get; init; }
+
+    /// <summary>Set when this receipt/payment belongs to a linked pair.</summary>
+    public string? LinkId { get; init; }
+    public bool IsLinked => LinkId != null;
+    /// <summary>True for the automatic payment in a wholesaler's account (edited through the customer's receipt).</summary>
+    public bool IsMirror => Kind == DocKind.Payment && LinkId != null;
+    public string? PartnerDocId { get; init; }
+    public string? CounterpartyId { get; init; }
+    public string? CounterpartyName { get; init; }
+    public long PartnerAmount { get; init; }
     public DateTime CreatedAt { get; init; }
     public DateTime UpdatedAt { get; init; }
     public List<AttachmentItem> Attachments { get; init; } = new();
@@ -92,6 +108,30 @@ public sealed class DocumentService
         };
     }
 
+    private sealed class LinkRow
+    {
+        public string DocId { get; set; } = "";
+        public string PartnerId { get; set; } = "";
+        public string PartnerPartyId { get; set; } = "";
+        public string PartnerPartyName { get; set; } = "";
+        public long PartnerAmount { get; set; }
+    }
+
+    /// <summary>For receipts/payments: the partner document (and its person) of every linked document, by document id.</summary>
+    private async Task<Dictionary<string, LinkRow>> LoadLinksAsync(DocKind kind, string? docId = null)
+    {
+        if (kind is not (DocKind.Receipt or DocKind.Payment)) return new();
+        var me = kind.TableName();
+        var other = kind == DocKind.Receipt ? "Payments" : "Receipts";
+        var sql = $"SELECT a.Id AS DocId, b.Id AS PartnerId, b.PartyId AS PartnerPartyId, pa.Name AS PartnerPartyName, b.Amount AS PartnerAmount " +
+                  $"FROM {me} a JOIN {other} b ON b.LinkId = a.LinkId AND b.IsDeleted = 0 JOIN Parties pa ON pa.Id = b.PartyId " +
+                  $"WHERE a.IsDeleted = 0 AND a.LinkId IS NOT NULL" + (docId != null ? " AND a.Id = ?" : "");
+        var rows = docId != null
+            ? await _db.Connection.QueryAsync<LinkRow>(sql, docId)
+            : await _db.Connection.QueryAsync<LinkRow>(sql);
+        return rows.ToDictionary(r => r.DocId);
+    }
+
     private async Task<Dictionary<string, int>> AttachmentCountsAsync(DocKind kind)
     {
         var col = kind.AttachmentColumn();
@@ -111,6 +151,9 @@ public sealed class DocumentService
 
         var docs = await QueryDocsAsync(_db.Connection, kind, where, args.ToArray());
         var counts = await AttachmentCountsAsync(kind);
+        var links = await LoadLinksAsync(kind);
+        // a mirror payment shows the receipt's images (the transfer slip is stored once, on the receipt)
+        var receiptCounts = kind == DocKind.Payment && links.Count > 0 ? await AttachmentCountsAsync(DocKind.Receipt) : null;
         var party = await _db.Connection.FindAsync<Party>(partyId);
 
         var q = TextTools.NormalizeForSearch(filter.Search);
@@ -128,7 +171,14 @@ public sealed class DocumentService
             ? seq.OrderByDescending(d => d.Date).ThenByDescending(d => d.CreatedAt)
             : seq.OrderBy(d => d.Date).ThenBy(d => d.CreatedAt);
 
-        return seq.Select(d => ToItem(d, kind, party?.Name ?? "", counts.TryGetValue(d.Id, out var n) ? n : 0, null)).ToList();
+        return seq.Select(d =>
+        {
+            links.TryGetValue(d.Id, out var link);
+            var n = link != null && receiptCounts != null
+                ? (receiptCounts.TryGetValue(link.PartnerId, out var rc) ? rc : 0)
+                : (counts.TryGetValue(d.Id, out var own) ? own : 0);
+            return ToItem(d, kind, party?.Name ?? "", n, null, link);
+        }).ToList();
     }
 
     public async Task<DocumentItem?> GetAsync(DocKind kind, string id)
@@ -137,8 +187,11 @@ public sealed class DocumentService
         var d = docs.FirstOrDefault();
         if (d == null) return null;
         var party = await _db.Connection.FindAsync<Party>(d.PartyId);
-        var atts = await LoadAttachmentsAsync(kind, id);
-        return ToItem(d, kind, party?.Name ?? "", atts.Count, atts);
+        (await LoadLinksAsync(kind, id)).TryGetValue(id, out var link);
+        var atts = kind == DocKind.Payment && link != null
+            ? await LoadAttachmentsAsync(DocKind.Receipt, link.PartnerId)
+            : await LoadAttachmentsAsync(kind, id);
+        return ToItem(d, kind, party?.Name ?? "", atts.Count, atts, link);
     }
 
     private async Task<List<AttachmentItem>> LoadAttachmentsAsync(DocKind kind, string docId)
@@ -152,8 +205,10 @@ public sealed class DocumentService
         }).ToList();
     }
 
-    private static DocumentItem ToItem(FinancialDocument d, DocKind kind, string partyName, int attCount, List<AttachmentItem>? atts) => new()
+    private static DocumentItem ToItem(FinancialDocument d, DocKind kind, string partyName, int attCount, List<AttachmentItem>? atts, LinkRow? link = null) => new()
     {
+        LinkId = d.LinkId, PartnerDocId = link?.PartnerId, CounterpartyId = link?.PartnerPartyId,
+        CounterpartyName = link?.PartnerPartyName, PartnerAmount = link?.PartnerAmount ?? 0,
         Id = d.Id, Kind = kind, PartyId = d.PartyId, PartyName = partyName,
         Date = d.Date, Amount = d.Amount, Description = d.Description,
         AttachmentCount = attCount, CreatedAt = d.CreatedAt, UpdatedAt = d.UpdatedAt,
@@ -240,6 +295,8 @@ public sealed class DocumentService
                     doc = c.Find(docId, c.GetMapping(kind.EntityType())) as FinancialDocument
                           ?? throw new UserException("سند موردنظر پیدا نشد.");
                     if (doc.IsDeleted) throw new UserException("این سند حذف شده است.");
+                    if (kind == DocKind.Payment && doc.LinkId != null)
+                        throw new UserException("این پرداخت به‌صورت خودکار از «دریافتی مشتری» ثبت شده است.\nبرای ویرایش، دریافتی همان مشتری را ویرایش کنید.");
                     doc.Date = input.Date.Date;
                     doc.Amount = input.Amount;
                     doc.Description = TextTools.NullIfBlank(input.Description);
@@ -256,6 +313,9 @@ public sealed class DocumentService
                         removedFiles.Add(Path.Combine(Paths.AttachmentsDirectory, a.FileName));
                     }
                 }
+
+                if (kind == DocKind.Receipt)
+                    SyncMirror(c, (Receipt)doc, party, input.LinkedPartyId, input.Description);
 
                 foreach (var (row, _) in copied)
                 {
@@ -275,8 +335,62 @@ public sealed class DocumentService
         }
     }
 
+    // ---------- linked receipt / mirror payment ----------
+
+    /// <summary>
+    /// Keeps the wholesaler-side payment in step with a receipt: creates it, updates it, or removes it when the
+    /// receipt is no longer linked. Runs inside the caller's transaction.
+    /// </summary>
+    private void SyncMirror(SQLiteConnection c, Receipt receipt, Party customer, string? wholesalerId, string? description)
+    {
+        var mirror = receipt.LinkId == null ? null
+            : c.Query<Payment>("SELECT * FROM Payments WHERE LinkId = ? AND IsDeleted = 0", receipt.LinkId).FirstOrDefault();
+
+        if (string.IsNullOrEmpty(wholesalerId))
+        {
+            if (mirror == null) return;
+            mirror.IsDeleted = true;
+            mirror.Touch();
+            c.Update(mirror);
+            receipt.LinkId = null;
+            c.Update(receipt);
+            return;
+        }
+
+        var wholesaler = c.Find<Party>(wholesalerId);
+        if (wholesaler == null || wholesaler.IsDeleted) throw new UserException("عمده‌فروش انتخاب‌شده پیدا نشد.");
+        var role = c.Query<PartyRole>("SELECT * FROM PartyRoles WHERE PartyId = ? AND Role = ? AND IsDeleted = 0",
+            wholesalerId, (int)PartyRoleType.Wholesaler).FirstOrDefault();
+        if (role == null) throw new UserException($"«{wholesaler.Name}» در بخش خرید ثبت نشده است.");
+        if (wholesalerId == receipt.PartyId) throw new UserException("عمده‌فروش و مشتری نمی‌توانند یک نفر باشند.");
+
+        var text = $"واریز {AppTerms.Customer} «{customer.Name}» به حساب شما" +
+                   (string.IsNullOrWhiteSpace(description) ? "" : " — " + description.Trim());
+        var now = DateTime.UtcNow;
+        if (mirror == null)
+        {
+            receipt.LinkId = Guid.NewGuid().ToString("D");
+            c.Update(receipt);
+            c.Insert(new Payment
+            {
+                PartyId = wholesalerId, Date = receipt.Date, Amount = receipt.Amount, Description = text,
+                LinkId = receipt.LinkId, CreatedAt = now, UpdatedAt = now
+            });
+        }
+        else
+        {
+            mirror.PartyId = wholesalerId;
+            mirror.Date = receipt.Date;
+            mirror.Amount = receipt.Amount;
+            mirror.Description = text;
+            mirror.Touch();
+            c.Update(mirror);
+        }
+    }
+
     // ---------- delete ----------
 
+    /// <summary>Deletes a document. A linked receipt/payment is deleted together with its partner.</summary>
     public async Task DeleteAsync(DocKind kind, string id)
     {
         var files = new List<string>();
@@ -284,21 +398,35 @@ public sealed class DocumentService
         {
             var doc = c.Find(id, c.GetMapping(kind.EntityType())) as FinancialDocument;
             if (doc == null || doc.IsDeleted) throw new UserException("سند موردنظر پیدا نشد.");
-            doc.IsDeleted = true;
-            doc.Touch();
-            c.Update(doc);
+            DeleteOne(c, kind, doc, files);
 
-            var atts = c.Query<Attachment>(
-                $"SELECT * FROM Attachments WHERE IsDeleted = 0 AND {kind.AttachmentColumn()} = ?", id);
-            foreach (var a in atts)
+            if (doc.LinkId != null && kind is DocKind.Receipt or DocKind.Payment)
             {
-                a.IsDeleted = true;
-                a.Touch();
-                c.Update(a);
-                files.Add(Path.Combine(Paths.AttachmentsDirectory, a.FileName));
+                var otherKind = kind == DocKind.Receipt ? DocKind.Payment : DocKind.Receipt;
+                var partners = c.Query(c.GetMapping(otherKind.EntityType()),
+                    $"SELECT * FROM {otherKind.TableName()} WHERE LinkId = ? AND IsDeleted = 0", doc.LinkId);
+                foreach (var partner in partners.Cast<FinancialDocument>())
+                    DeleteOne(c, otherKind, partner, files);
             }
         });
         foreach (var f in files) TryDelete(f);
+    }
+
+    private void DeleteOne(SQLiteConnection c, DocKind kind, FinancialDocument doc, List<string> files)
+    {
+        doc.IsDeleted = true;
+        doc.Touch();
+        c.Update(doc);
+
+        var atts = c.Query<Attachment>(
+            $"SELECT * FROM Attachments WHERE IsDeleted = 0 AND {kind.AttachmentColumn()} = ?", doc.Id);
+        foreach (var a in atts)
+        {
+            a.IsDeleted = true;
+            a.Touch();
+            c.Update(a);
+            files.Add(Path.Combine(Paths.AttachmentsDirectory, a.FileName));
+        }
     }
 
     private static void TryDelete(string path)

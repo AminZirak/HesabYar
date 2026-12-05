@@ -11,7 +11,8 @@ public enum ReportType
     DebtToWholesalers = 3,
     ReceivablesFromCustomers = 4,
     AccountStatement = 5,
-    CustomerList = 6
+    CustomerList = 6,
+    LinkedPayments = 7
 }
 
 public sealed class ReportRequest
@@ -96,6 +97,7 @@ public sealed class ReportService
         ReportType.ReceivablesFromCustomers => BuildOutstandingAsync(PartySide.Sales),
         ReportType.AccountStatement => BuildStatementAsync(r),
         ReportType.CustomerList => BuildCustomerListAsync(),
+        ReportType.LinkedPayments => BuildLinkedPaymentsAsync(r),
         _ => throw new ArgumentOutOfRangeException(nameof(r))
     };
 
@@ -201,6 +203,58 @@ public sealed class ReportService
 
         t.Summary.Add((side == PartySide.Purchase ? "تعداد عمده‌فروشان طلبکار" : "تعداد مشتریان بدهکار", TextTools.FormatInt(items.Count)));
         t.Summary.Add((side == PartySide.Purchase ? "مجموع بدهی ما" : "مجموع طلب ما", TextTools.FormatToman(items.Sum(i => i.Balance.Amount))));
+        return t;
+    }
+
+    // ---- 7: customer payments made directly into a wholesaler's account ----
+
+    private sealed class LinkedRow
+    {
+        public string ReceiptId { get; set; } = "";
+        public DateTime Date { get; set; }
+        public long Amount { get; set; }
+        public string? Description { get; set; }
+        public string CustomerName { get; set; } = "";
+        public string WholesalerName { get; set; } = "";
+    }
+
+    private async Task<ReportTable> BuildLinkedPaymentsAsync(ReportRequest r)
+    {
+        if (r.From.HasValue && r.To.HasValue && r.From.Value.Date > r.To.Value.Date)
+            throw new UserException("تاریخ شروع نباید بعد از تاریخ پایان باشد.");
+
+        var sql = "SELECT r.Id AS ReceiptId, r.Date AS Date, r.Amount AS Amount, r.Description AS Description, " +
+                  "c.Name AS CustomerName, w.Name AS WholesalerName " +
+                  "FROM Receipts r JOIN Payments p ON p.LinkId = r.LinkId AND p.IsDeleted = 0 " +
+                  "JOIN Parties c ON c.Id = r.PartyId JOIN Parties w ON w.Id = p.PartyId " +
+                  "WHERE r.IsDeleted = 0 AND r.LinkId IS NOT NULL";
+        var args = new List<object>();
+        if (r.From.HasValue) { sql += " AND r.Date >= ?"; args.Add(r.From.Value.Date); }
+        if (r.To.HasValue) { sql += " AND r.Date <= ?"; args.Add(r.To.Value.Date); }
+        var rows = (await _db.Connection.QueryAsync<LinkedRow>(sql, args.ToArray()))
+            .OrderByDescending(x => x.Date).ToList();
+
+        var t = new ReportTable
+        {
+            Title = $"واریز {AppTerms.Customers} به حساب {AppTerms.Wholesalers}",
+            Subtitle = Period(r.From, r.To)
+        };
+        t.Columns.Add(new ReportColumn { Header = "تاریخ", Weight = 1.2 });
+        t.Columns.Add(new ReportColumn { Header = PartySide.Sales.PartyTitle(), Weight = 2 });
+        t.Columns.Add(new ReportColumn { Header = PartySide.Purchase.PartyTitle(), Weight = 2 });
+        t.Columns.Add(new ReportColumn { Header = $"مبلغ ({AppTerms.Currency})", IsNumeric = true, Weight = 1.5 });
+        t.Columns.Add(new ReportColumn { Header = "توضیحات", Weight = 3 });
+        t.Rows = rows.Select(x => new ReportRow
+        {
+            Cells = new[] { _dates.Format(x.Date), x.CustomerName, x.WholesalerName, Fa(x.Amount), x.Description ?? "" },
+            Values = new object?[] { x.Date, x.CustomerName, x.WholesalerName, x.Amount, x.Description ?? "" },
+            Ref = new ReportRef(false, PartySide.Sales, DocKind.Receipt, x.ReceiptId)
+        }).ToList();
+
+        t.Summary.Add(("تعداد واریزها", TextTools.FormatInt(rows.Count)));
+        t.Summary.Add(("مجموع واریزها", TextTools.FormatToman(rows.Sum(x => x.Amount))));
+        foreach (var g in rows.GroupBy(x => x.WholesalerName).OrderByDescending(g => g.Sum(x => x.Amount)))
+            t.Summary.Add(($"جمع واریز به {g.Key}", TextTools.FormatToman(g.Sum(x => x.Amount))));
         return t;
     }
 

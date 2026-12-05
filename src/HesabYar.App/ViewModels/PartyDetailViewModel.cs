@@ -19,6 +19,10 @@ public sealed class DocRow
         AmountText = TextTools.FormatToman(d.Amount);
         Description = d.Description ?? "";
         HasDescription = !string.IsNullOrWhiteSpace(d.Description);
+        LinkText = d.IsLinked && d.CounterpartyName != null
+            ? (d.IsMirror ? $"🔁 واریز از طرف {AppTerms.Customer} «{d.CounterpartyName}»" : $"🔁 واریز به حساب «{d.CounterpartyName}»")
+            : "";
+        HasLink = LinkText.Length > 0;
         AttachmentText = d.AttachmentCount > 0 ? $"📎 {TextTools.FormatInt(d.AttachmentCount)}" : "";
     }
 
@@ -30,6 +34,8 @@ public sealed class DocRow
     public string Description { get; }
     public bool HasDescription { get; }
     public string AttachmentText { get; }
+    public string LinkText { get; }
+    public bool HasLink { get; }
 }
 
 public sealed partial class PartyDetailViewModel : BaseViewModel, IQueryAttributable

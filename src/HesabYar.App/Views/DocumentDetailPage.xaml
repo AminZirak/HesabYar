@@ -21,6 +21,10 @@
                             <Label Grid.Row="1" Text="تاریخ" Style="{StaticResource Caption}" VerticalOptions="Center" />
                             <Label Grid.Row="1" Grid.Column="1" Text="{Binding DateText}" />
                         </Grid>
+                        <Border IsVisible="{Binding HasLink}" BackgroundColor="{StaticResource PrimaryLight}" StrokeThickness="0"
+                                StrokeShape="RoundRectangle 8" Padding="10,8">
+                            <Label Text="{Binding LinkText}" FontSize="13" TextColor="{StaticResource Primary}" />
+                        </Border>
                         <VerticalStackLayout IsVisible="{Binding HasDescription}" Spacing="2">
                             <Label Text="توضیحات" Style="{StaticResource Caption}" />
                             <Label Text="{Binding Description}" />

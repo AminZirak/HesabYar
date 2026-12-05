@@ -83,7 +83,7 @@ public static class SettingKeys
 /// <summary>Versioned schema (PRAGMA user_version). Add a new "if (v &lt; N)" block to upgrade.</summary>
 public static class Migrator
 {
-    public const int CurrentVersion = 2;
+    public const int CurrentVersion = 3;
 
     public static void Migrate(SQLiteConnection c)
     {
@@ -104,9 +104,29 @@ public static class Migrator
                 c.Execute(sql);
             c.Execute("PRAGMA user_version = 2");
         }
+
+        if (v < 3)
+        {
+            foreach (var sql in SchemaV3.Statements)
+                c.Execute(sql);
+            c.Execute("PRAGMA user_version = 3");
+        }
     }
 
     public static int GetVersion(SQLiteConnection c) => c.ExecuteScalar<int>("PRAGMA user_version");
+}
+
+internal static class SchemaV3
+{
+    public static readonly string[] Statements =
+    [
+        "ALTER TABLE PurchaseInvoices ADD COLUMN LinkId TEXT",
+        "ALTER TABLE SalesInvoices ADD COLUMN LinkId TEXT",
+        "ALTER TABLE Payments ADD COLUMN LinkId TEXT",
+        "ALTER TABLE Receipts ADD COLUMN LinkId TEXT",
+        "CREATE INDEX IF NOT EXISTS IX_Payments_LinkId ON Payments(LinkId)",
+        "CREATE INDEX IF NOT EXISTS IX_Receipts_LinkId ON Receipts(LinkId)"
+    ];
 }
 
 internal static class SchemaV2

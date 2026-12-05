@@ -56,6 +56,13 @@ public abstract class FinancialDocument : BaseEntity
     public long Amount { get; set; }
 
     public string? Description { get; set; }
+
+    /// <summary>
+    /// Shared id of a linked receipt/payment pair: a customer's receipt that was paid into a wholesaler's
+    /// account has a mirror payment in that wholesaler's account, and both carry the same LinkId.
+    /// The receipt is the master; the mirror payment is maintained automatically.
+    /// </summary>
+    public string? LinkId { get; set; }
 }
 
 [Table("PurchaseInvoices")] public class PurchaseInvoice : FinancialDocument { }

@@ -23,6 +23,59 @@
                 <Label Text="توضیحات" Style="{StaticResource Caption}" />
                 <controls:InputField Text="{Binding Description}" IsMultiline="True" />
 
+                <!-- receipts only: customer paid into a wholesaler's account -->
+                <Border IsVisible="{Binding CanLink}" StrokeShape="RoundRectangle 12" Stroke="{StaticResource Border}"
+                        BackgroundColor="White" Padding="12">
+                    <VerticalStackLayout Spacing="10">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                            <CheckBox IsChecked="{Binding IsLinked}" VerticalOptions="Center" />
+                            <Label Grid.Column="1" Text="{Binding LinkCaption}" VerticalOptions="Center" FontAttributes="Bold">
+                                <Label.GestureRecognizers>
+                                    <TapGestureRecognizer Tapped="OnLinkCaptionTapped" />
+                                </Label.GestureRecognizers>
+                            </Label>
+                        </Grid>
+
+                        <VerticalStackLayout IsVisible="{Binding IsLinked}" Spacing="8">
+                            <!-- chosen wholesaler -->
+                            <Border IsVisible="{Binding HasSelectedWholesaler}" BackgroundColor="{StaticResource PrimaryLight}"
+                                    StrokeThickness="0" StrokeShape="RoundRectangle 10" Padding="12,8">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                    <Label Text="{Binding SelectedWholesaler.Name}" FontAttributes="Bold"
+                                           TextColor="{StaticResource Primary}" VerticalOptions="Center" />
+                                    <Button Grid.Column="1" Text="تغییر" Command="{Binding ChangeWholesalerCommand}"
+                                            Style="{StaticResource SecondaryButton}" MinimumHeightRequest="36" Padding="14,0" />
+                                </Grid>
+                            </Border>
+
+                            <!-- search + drop-down list -->
+                            <VerticalStackLayout IsVisible="{Binding ShowWholesalerList}" Spacing="6">
+                                <controls:InputField Text="{Binding WholesalerSearch}" Placeholder="جست‌وجوی نام در لیست" />
+                                <Border StrokeShape="RoundRectangle 10" Stroke="{StaticResource Border}" Padding="0">
+                                    <CollectionView ItemsSource="{Binding Wholesalers}" SelectionMode="None" HeightRequest="200">
+                                        <CollectionView.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid Padding="14,12" BackgroundColor="White">
+                                                    <Grid.GestureRecognizers>
+                                                        <TapGestureRecognizer
+                                                            Command="{Binding Source={x:Reference Root}, Path=BindingContext.PickWholesalerCommand}"
+                                                            CommandParameter="{Binding .}" />
+                                                    </Grid.GestureRecognizers>
+                                                    <Label Text="{Binding Name}" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </CollectionView.ItemTemplate>
+                                        <CollectionView.EmptyView>
+                                            <Label Text="{Binding WholesalerEmptyText}" Style="{StaticResource Caption}"
+                                                   HorizontalTextAlignment="Center" VerticalOptions="Center" />
+                                        </CollectionView.EmptyView>
+                                    </CollectionView>
+                                </Border>
+                            </VerticalStackLayout>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+
                 <Label Text="تصاویر پیوست" Style="{StaticResource Caption}" />
                 <CollectionView ItemsSource="{Binding Images}" SelectionMode="None" HeightRequest="150">
                     <CollectionView.ItemsLayout>

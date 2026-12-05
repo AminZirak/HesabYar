@@ -114,6 +114,8 @@
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                             <VerticalStackLayout Spacing="2">
                                 <Label Text="{Binding DateText}" FontAttributes="Bold" />
+                                <Label Text="{Binding LinkText}" IsVisible="{Binding HasLink}" FontSize="12" FontAttributes="Bold"
+                                       TextColor="{StaticResource Primary}" />
                                 <Label Text="{Binding Description}" Style="{StaticResource Caption}" IsVisible="{Binding HasDescription}" LineBreakMode="TailTruncation" />
                             </VerticalStackLayout>
                             <VerticalStackLayout Grid.Column="1" Spacing="2" HorizontalOptions="End">

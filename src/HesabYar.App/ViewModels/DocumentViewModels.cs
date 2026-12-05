@@ -49,6 +49,76 @@ public sealed partial class DocumentEditViewModel : BaseViewModel, IQueryAttribu
     [ObservableProperty] private string _errorText = "";
     [ObservableProperty] private bool _canTakePhoto;
 
+    // ---- receipt paid into a wholesaler's account (creates the mirror payment automatically) ----
+    [ObservableProperty] private bool _canLink;
+    [ObservableProperty] private bool _isLinked;
+    [ObservableProperty] private string _wholesalerSearch = "";
+    [ObservableProperty] private PartyOption? _selectedWholesaler;
+    [ObservableProperty] private bool _showWholesalerList;
+    [ObservableProperty] private bool _hasSelectedWholesaler;
+    [ObservableProperty] private string _wholesalerEmptyText = "";
+    [ObservableProperty] private string _linkCaption = "";
+    public ObservableCollection<PartyOption> Wholesalers { get; } = new();
+    private long _existingMirrorAmount;
+    private string? _existingMirrorPartyId;
+
+    partial void OnIsLinkedChanged(bool value)
+    {
+        if (value)
+        {
+            ShowWholesalerList = SelectedWholesaler == null;
+            _ = LoadWholesalersAsync();
+        }
+        else
+        {
+            ShowWholesalerList = false;
+        }
+    }
+
+    partial void OnWholesalerSearchChanged(string value) => _ = LoadWholesalersAsync();
+
+    partial void OnSelectedWholesalerChanged(PartyOption? value)
+    {
+        HasSelectedWholesaler = value != null;
+        ShowWholesalerList = IsLinked && value == null;
+    }
+
+    private async Task LoadWholesalersAsync()
+    {
+        try
+        {
+            var list = await _parties.GetListAsync(PartySide.Purchase, WholesalerSearch, includeInactive: false);
+            Wholesalers.Clear();
+            foreach (var p in list.OrderBy(p => p.Name, StringComparer.CurrentCulture))
+                Wholesalers.Add(new PartyOption(p.Id, p.Name));
+            WholesalerEmptyText = Wholesalers.Count == 0
+                ? (string.IsNullOrWhiteSpace(WholesalerSearch)
+                    ? $"هنوز {AppTerms.Wholesaler}ی ثبت نشده است."
+                    : $"{AppTerms.Wholesaler}ی با این نام پیدا نشد.")
+                : "";
+        }
+        catch
+        {
+            // the list is a convenience; saving validates again
+        }
+    }
+
+    [RelayCommand]
+    private void PickWholesaler(PartyOption? option)
+    {
+        if (option == null) return;
+        SelectedWholesaler = option;
+        WholesalerSearch = "";
+    }
+
+    [RelayCommand]
+    private void ChangeWholesaler()
+    {
+        SelectedWholesaler = null;
+        ShowWholesalerList = true;
+        _ = LoadWholesalersAsync();
+    }
+
     public void ApplyQueryAttributes(IDictionary<string, object> query)
     {
         _kind = query.E("kind", DocKind.PurchaseInvoice);
@@ -57,6 +127,13 @@ public sealed partial class DocumentEditViewModel : BaseViewModel, IQueryAttribu
         _docId = string.IsNullOrEmpty(id) ? null : id;
         Title = _docId == null ? $"ثبت {_kind.Title()} جدید" : $"ویرایش {_kind.Title()}";
         CanTakePhoto = _files.CanTakePhoto;
+        CanLink = _kind == DocKind.Receipt;
+        LinkCaption = $"پول به حساب {AppTerms.Wholesaler} واریز شد (به‌طور خودکار در حساب او هم ثبت می‌شود)";
+        IsLinked = false;
+        SelectedWholesaler = null;
+        WholesalerSearch = "";
+        _existingMirrorAmount = 0;
+        _existingMirrorPartyId = null;
         _loaded = false;
         ReloadIfVisible();
     }
@@ -97,6 +174,13 @@ public sealed partial class DocumentEditViewModel : BaseViewModel, IQueryAttribu
         Description = d.Description ?? "";
         foreach (var a in d.Attachments)
             Images.Add(new ThumbItem { AttachmentId = a.Id, DisplayPath = a.FullPath, Exists = a.Exists });
+        if (_kind == DocKind.Receipt && d.IsLinked && d.CounterpartyId != null)
+        {
+            _existingMirrorAmount = d.PartnerAmount;
+            _existingMirrorPartyId = d.CounterpartyId;
+            SelectedWholesaler = new PartyOption(d.CounterpartyId, d.CounterpartyName ?? "");
+            IsLinked = true;
+        }
     }
 
     [RelayCommand]
@@ -155,12 +239,34 @@ public sealed partial class DocumentEditViewModel : BaseViewModel, IQueryAttribu
         var err = DocumentService.ValidateAmountAndDate(amount, Date.Value, _dates);
         if (err != null) { ErrorText = err; return; }
 
+        string? linkedId = null;
+        if (_kind == DocKind.Receipt && IsLinked)
+        {
+            if (SelectedWholesaler == null)
+            {
+                ErrorText = $"{AppTerms.Wholesaler} را از لیست انتخاب کنید یا تیک واریز را بردارید.";
+                return;
+            }
+            linkedId = SelectedWholesaler.Id;
+
+            // warn (never block) when the amount is more than we currently owe that wholesaler
+            var bal = await _parties.GetPartyBalanceAsync(linkedId, PartySide.Purchase);
+            var owe = bal.Status == BalanceStatus.WeOwe ? bal.Amount : 0;
+            if (_existingMirrorPartyId == linkedId) owe += _existingMirrorAmount; // this receipt's own earlier payment
+            if (amount > owe)
+            {
+                var msg = $"بدهی فعلی شما به «{SelectedWholesaler.Name}» {TextTools.FormatToman(owe)} است و مبلغ واریز " +
+                          $"{TextTools.FormatToman(amount)} است.\nبا ثبت، حساب او به نفع شما بستانکار می‌شود. ادامه می‌دهید؟";
+                if (!await Dialogs.ConfirmAsync("مبلغ بیشتر از بدهی", msg, "ادامه و ثبت")) return;
+            }
+        }
+
         await RunAsync(async () =>
         {
             await _docs.SaveAsync(new DocumentInput
             {
                 Id = _docId, Kind = _kind, PartyId = _partyId, Date = Date.Value, Amount = amount,
-                Description = Description,
+                Description = Description, LinkedPartyId = linkedId,
                 NewFiles = Images.Where(i => i.SourcePath != null)
                     .Select(i => _pickedNames.First(n => n.SourcePath == i.SourcePath)).ToList(),
                 RemovedAttachmentIds = _removedIds.ToList()
@@ -198,6 +304,10 @@ public sealed partial class DocumentDetailViewModel : BaseViewModel, IQueryAttri
     [ObservableProperty] private bool _hasDescription;
     [ObservableProperty] private bool _hasImages;
     [ObservableProperty] private string _createdText = "";
+    [ObservableProperty] private string _linkText = "";
+    [ObservableProperty] private bool _hasLink;
+    private bool _isMirror;
+    private string? _partnerDocId;
 
     public void ApplyQueryAttributes(IDictionary<string, object> query)
     {
@@ -217,6 +327,12 @@ public sealed partial class DocumentDetailViewModel : BaseViewModel, IQueryAttri
             return;
         }
         PartyName = d.PartyName;
+        _isMirror = d.IsMirror;
+        _partnerDocId = d.PartnerDocId;
+        HasLink = d.IsLinked && d.CounterpartyName != null;
+        LinkText = !HasLink ? "" : d.IsMirror
+            ? $"🔁 این پرداخت از واریز {AppTerms.Customer} «{d.CounterpartyName}» به حساب شما ثبت شده است (تصویر رسید همان دریافتی نمایش داده می‌شود)."
+            : $"🔁 این مبلغ به حساب «{d.CounterpartyName}» واریز شده و در حساب او هم به‌عنوان پرداخت ثبت است.";
         DateText = _dates.FormatLong(d.Date);
         AmountText = TextTools.FormatToman(d.Amount);
         Description = d.Description ?? "";
@@ -230,7 +346,17 @@ public sealed partial class DocumentDetailViewModel : BaseViewModel, IQueryAttri
     }
 
     [RelayCommand]
-    private Task Edit() => Nav.GoAsync(Nav.DocEdit, ("kind", _kind), ("docId", _docId));
+    private async Task Edit()
+    {
+        if (_isMirror && _partnerDocId != null)
+        {
+            // the receipt in the customer's account is the master record
+            Toast.Show("ویرایش از طریق دریافتی مشتری انجام می‌شود.");
+            await Nav.GoAsync(Nav.DocEdit, ("kind", DocKind.Receipt), ("docId", _partnerDocId));
+            return;
+        }
+        await Nav.GoAsync(Nav.DocEdit, ("kind", _kind), ("docId", _docId));
+    }
 
     [RelayCommand]
     private Task OpenImage(ThumbItem? item) =>
@@ -240,6 +366,7 @@ public sealed partial class DocumentDetailViewModel : BaseViewModel, IQueryAttri
     private async Task Delete()
     {
         var msg = $"{_kind.Title()} به مبلغ {AmountText} حذف شود؟" +
+                  (HasLink ? "\nسند مرتبط در حساب طرف مقابل هم حذف می‌شود." : "") +
                   (HasImages ? "\nتصاویر پیوست‌شده‌ی آن نیز حذف می‌شوند." : "");
         if (!await Dialogs.ConfirmAsync("هشدار حذف", msg, "حذف کن")) return;
         await RunAsync(async () =>

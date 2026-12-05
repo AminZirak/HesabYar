@@ -165,9 +165,9 @@ public class ExpenseTests
     public async Task Database_is_at_the_current_schema_version()
     {
         using var e = await TestEnv.CreateAsync();
-        Assert.Equal(2, HesabYar.Core.Data.Migrator.CurrentVersion);
+        Assert.Equal(3, HesabYar.Core.Data.Migrator.CurrentVersion);
         var v = await e.Db.Connection.ExecuteScalarAsync<int>("PRAGMA user_version");
-        Assert.Equal(2, v);
+        Assert.Equal(3, v);
     }
 }
 
