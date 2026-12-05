@@ -60,8 +60,6 @@ public sealed partial class DocumentEditViewModel : BaseViewModel, IQueryAttribu
     [ObservableProperty] private bool _hasSelectedWholesaler;
     [ObservableProperty] private string _wholesalerEmptyText = "";
     [ObservableProperty] private string _linkCaption = "";
-    [ObservableProperty] private bool _showLinkAmount;
-    [ObservableProperty] private string _linkAmountText = "";
     public ObservableCollection<PartyOption> Wholesalers { get; } = new();
     private long _existingMirrorAmount;
     private string? _existingMirrorPartyId;
@@ -131,13 +129,8 @@ public sealed partial class DocumentEditViewModel : BaseViewModel, IQueryAttribu
         _docId = string.IsNullOrEmpty(id) ? null : id;
         Title = _docId == null ? $"ثبت {_kind.Title()} جدید" : $"ویرایش {_kind.Title()}";
         CanTakePhoto = _files.CanTakePhoto;
-        // receipts: any time; sales invoices: only when a new invoice is created
-        CanLink = _kind == DocKind.Receipt || (_kind == DocKind.SalesInvoice && _docId == null);
-        ShowLinkAmount = _kind == DocKind.SalesInvoice;
-        LinkAmountText = "";
-        LinkCaption = _kind == DocKind.SalesInvoice
-            ? $"{AppTerms.Customer} پول این فاکتور را به حساب {AppTerms.Wholesaler} واریز کرد (دریافتی و پرداخت خودکار ثبت می‌شود)"
-            : $"پول به حساب {AppTerms.Wholesaler} واریز شد (به‌طور خودکار در حساب او هم ثبت می‌شود)";
+        CanLink = _kind == DocKind.Receipt;
+        LinkCaption = $"پول به حساب {AppTerms.Wholesaler} واریز شد (به‌طور خودکار در حساب او هم ثبت می‌شود)";
         IsLinked = false;
         SelectedWholesaler = null;
         WholesalerSearch = "";
@@ -249,8 +242,7 @@ public sealed partial class DocumentEditViewModel : BaseViewModel, IQueryAttribu
         if (err != null) { ErrorText = err; return; }
 
         string? linkedId = null;
-        long? linkedAmount = null;
-        if (CanLink && IsLinked)
+        if (_kind == DocKind.Receipt && IsLinked)
         {
             if (SelectedWholesaler == null)
             {
@@ -258,30 +250,15 @@ public sealed partial class DocumentEditViewModel : BaseViewModel, IQueryAttribu
                 return;
             }
             linkedId = SelectedWholesaler.Id;
-            var payAmount = amount;
-            if (_kind == DocKind.SalesInvoice && !string.IsNullOrWhiteSpace(LinkAmountText))
-            {
-                if (!TextTools.TryParseAmount(LinkAmountText, out payAmount) || payAmount <= 0)
-                {
-                    ErrorText = "مبلغ واریز باید یک عدد معتبر و بیشتر از صفر باشد.";
-                    return;
-                }
-                if (payAmount > amount)
-                {
-                    ErrorText = "مبلغ واریز نمی‌تواند از مبلغ فاکتور بیشتر باشد.";
-                    return;
-                }
-                linkedAmount = payAmount;
-            }
 
             // warn (never block) when the amount is more than we currently owe that wholesaler
             var bal = await _ledger.GetPartyBalanceAsync(linkedId, PartySide.Purchase);
             var owe = bal.Status == BalanceStatus.WeOwe ? bal.Amount : 0;
             if (_existingMirrorPartyId == linkedId) owe += _existingMirrorAmount; // this receipt's own earlier payment
-            if (payAmount > owe)
+            if (amount > owe)
             {
                 var msg = $"بدهی فعلی شما به «{SelectedWholesaler.Name}» {TextTools.FormatToman(owe)} است و مبلغ واریز " +
-                          $"{TextTools.FormatToman(payAmount)} است.\nبا ثبت، حساب او به نفع شما بستانکار می‌شود. ادامه می‌دهید؟";
+                          $"{TextTools.FormatToman(amount)} است.\nبا ثبت، حساب او به نفع شما بستانکار می‌شود. ادامه می‌دهید؟";
                 if (!await Dialogs.ConfirmAsync("مبلغ بیشتر از بدهی", msg, "ادامه و ثبت")) return;
             }
         }
@@ -291,7 +268,7 @@ public sealed partial class DocumentEditViewModel : BaseViewModel, IQueryAttribu
             await _docs.SaveAsync(new DocumentInput
             {
                 Id = _docId, Kind = _kind, PartyId = _partyId, Date = Date.Value, Amount = amount,
-                Description = Description, LinkedPartyId = linkedId, LinkedAmount = linkedAmount,
+                Description = Description, LinkedPartyId = linkedId,
                 NewFiles = Images.Where(i => i.SourcePath != null)
                     .Select(i => _pickedNames.First(n => n.SourcePath == i.SourcePath)).ToList(),
                 RemovedAttachmentIds = _removedIds.ToList()
