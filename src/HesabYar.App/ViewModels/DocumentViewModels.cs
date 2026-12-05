@@ -24,6 +24,7 @@ public sealed partial class DocumentEditViewModel : BaseViewModel, IQueryAttribu
     private readonly PartyService _parties;
     private readonly JalaliDateService _dates;
     private readonly FileService _files;
+    private readonly LedgerService _ledger;
 
     private DocKind _kind = DocKind.PurchaseInvoice;
     private string _partyId = "";
@@ -31,8 +32,9 @@ public sealed partial class DocumentEditViewModel : BaseViewModel, IQueryAttribu
     private bool _loaded;
     private readonly List<string> _removedIds = new();
 
-    public DocumentEditViewModel(Database db, DocumentService docs, PartyService parties, JalaliDateService dates, FileService files) : base(db)
+    public DocumentEditViewModel(Database db, DocumentService docs, PartyService parties, JalaliDateService dates, FileService files, LedgerService ledger) : base(db)
     {
+        _ledger = ledger;
         _docs = docs;
         _parties = parties;
         _dates = dates;
@@ -250,7 +252,7 @@ public sealed partial class DocumentEditViewModel : BaseViewModel, IQueryAttribu
             linkedId = SelectedWholesaler.Id;
 
             // warn (never block) when the amount is more than we currently owe that wholesaler
-            var bal = await _parties.GetPartyBalanceAsync(linkedId, PartySide.Purchase);
+            var bal = await _ledger.GetPartyBalanceAsync(linkedId, PartySide.Purchase);
             var owe = bal.Status == BalanceStatus.WeOwe ? bal.Amount : 0;
             if (_existingMirrorPartyId == linkedId) owe += _existingMirrorAmount; // this receipt's own earlier payment
             if (amount > owe)

@@ -36,8 +36,8 @@ public class LinkedPaymentTests
 
         Assert.Equal(1, await e.CountAsync("Receipts"));
         Assert.Equal(1, await e.CountAsync("Payments"));
-        var cust = await e.Parties.GetPartyBalanceAsync(c, PartySide.Sales);
-        var whole = await e.Parties.GetPartyBalanceAsync(w, PartySide.Purchase);
+        var cust = await e.Ledger.GetPartyBalanceAsync(c, PartySide.Sales);
+        var whole = await e.Ledger.GetPartyBalanceAsync(w, PartySide.Purchase);
         Assert.Equal(700, cust.Amount);   // customer still owes 700
         Assert.Equal(BalanceStatus.OwedToUs, cust.Status);
         Assert.Equal(500, whole.Amount);  // we still owe the wholesaler 500
@@ -89,8 +89,8 @@ public class LinkedPaymentTests
         Assert.Equal(450, p.Amount);
         Assert.Equal(new DateTime(2026, 4, 1), p.Date);
         Assert.Equal(4, p.Date.Month);
-        Assert.Equal(BalanceStatus.WeOwe, (await e.Parties.GetPartyBalanceAsync(w, PartySide.Purchase)).Status);
-        Assert.Equal(800, (await e.Parties.GetPartyBalanceAsync(w, PartySide.Purchase)).Amount);
+        Assert.Equal(BalanceStatus.WeOwe, (await e.Ledger.GetPartyBalanceAsync(w, PartySide.Purchase)).Status);
+        Assert.Equal(800, (await e.Ledger.GetPartyBalanceAsync(w, PartySide.Purchase)).Amount);
     }
 
     [Fact]
@@ -136,8 +136,8 @@ public class LinkedPaymentTests
         else await e.Docs.DeleteAsync(DocKind.Payment, pid);
         Assert.Equal(0, await e.CountAsync("Receipts"));
         Assert.Equal(0, await e.CountAsync("Payments"));
-        Assert.Equal(1000, (await e.Parties.GetPartyBalanceAsync(c, PartySide.Sales)).Amount);
-        Assert.Equal(800, (await e.Parties.GetPartyBalanceAsync(w, PartySide.Purchase)).Amount);
+        Assert.Equal(1000, (await e.Ledger.GetPartyBalanceAsync(c, PartySide.Sales)).Amount);
+        Assert.Equal(800, (await e.Ledger.GetPartyBalanceAsync(w, PartySide.Purchase)).Amount);
     }
 
     [Fact]
