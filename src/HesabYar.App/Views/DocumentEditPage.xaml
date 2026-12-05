@@ -37,6 +37,10 @@
                         </Grid>
 
                         <VerticalStackLayout IsVisible="{Binding IsLinked}" Spacing="8">
+                            <VerticalStackLayout IsVisible="{Binding ShowLinkAmount}" Spacing="4">
+                                <Label Text="مبلغ واریزشده (اختیاری؛ خالی = کل مبلغ فاکتور)" Style="{StaticResource Caption}" />
+                                <controls:InputField Text="{Binding LinkAmountText}" Keyboard="Numeric" MaxLength="20" />
+                            </VerticalStackLayout>
                             <!-- chosen wholesaler -->
                             <Border IsVisible="{Binding HasSelectedWholesaler}" BackgroundColor="{StaticResource PrimaryLight}"
                                     StrokeThickness="0" StrokeShape="RoundRectangle 10" Padding="12,8">

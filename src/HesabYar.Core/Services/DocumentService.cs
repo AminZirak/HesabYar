@@ -26,6 +26,12 @@ public sealed class DocumentInput
     /// payment in that wholesaler's account. Null/empty removes an existing mirror.
     /// </summary>
     public string? LinkedPartyId { get; set; }
+
+    /// <summary>
+    /// New sales invoices only: when LinkedPartyId is set, the customer's payment into that wholesaler's account
+    /// is recorded together with the invoice (a receipt plus its mirror payment). Null = the whole invoice amount.
+    /// </summary>
+    public long? LinkedAmount { get; set; }
     public List<string> RemovedAttachmentIds { get; set; } = new();
 }
 
@@ -230,6 +236,12 @@ public sealed class DocumentService
         var error = ValidateAmountAndDate(input.Amount, input.Date, _dates);
         if (error != null) throw new UserException(error);
         if (string.IsNullOrEmpty(input.PartyId)) throw new UserException("شخص انتخاب نشده است.");
+        if (input.Kind == DocKind.SalesInvoice && !string.IsNullOrEmpty(input.LinkedPartyId) && string.IsNullOrEmpty(input.Id))
+        {
+            var la = input.LinkedAmount ?? input.Amount;
+            if (la <= 0) throw new UserException("مبلغ واریز باید بیشتر از صفر باشد.");
+            if (la > input.Amount) throw new UserException("مبلغ واریز نمی‌تواند از مبلغ فاکتور بیشتر باشد.");
+        }
 
         // 1) validate and copy new files into app storage (before touching the database)
         var copied = new List<(Attachment Row, string FullPath)>();
@@ -316,6 +328,20 @@ public sealed class DocumentService
 
                 if (kind == DocKind.Receipt)
                     SyncMirror(c, (Receipt)doc, party, input.LinkedPartyId, input.Description);
+                else if (kind == DocKind.SalesInvoice && string.IsNullOrEmpty(input.Id) && !string.IsNullOrEmpty(input.LinkedPartyId))
+                {
+                    // customer paid (part of) this invoice straight into a wholesaler's account:
+                    // record the customer's receipt and the wholesaler's mirror payment in the same transaction
+                    var now = DateTime.UtcNow;
+                    var receipt = new Receipt
+                    {
+                        PartyId = input.PartyId, Date = input.Date.Date, Amount = input.LinkedAmount ?? input.Amount,
+                        Description = "بابت فاکتور فروش" + (string.IsNullOrWhiteSpace(input.Description) ? "" : " — " + input.Description.Trim()),
+                        CreatedAt = now, UpdatedAt = now
+                    };
+                    c.Insert(receipt);
+                    SyncMirror(c, receipt, party, input.LinkedPartyId, receipt.Description);
+                }
 
                 foreach (var (row, _) in copied)
                 {
