@@ -105,15 +105,15 @@ public sealed partial class PartyListViewModel : BaseViewModel, IQueryAttributab
     private async Task Menu(PartyRow? row)
     {
         if (row == null) return;
-        var choice = await Dialogs.ActionSheetAsync(row.Name, "بستن", row.IsActive ? "حذف" : null,
+        var choice = await Dialogs.ActionSheetAsync(row.Name, "بستن", row.IsActive ? "غیرفعال" : null,
             row.IsActive ? new[] { "ویرایش", "حذف کلی" } : new[] { "ویرایش", "فعال‌سازی مجدد", "حذف کلی" });
         switch (choice)
         {
             case "ویرایش":
                 await Nav.GoAsync(Nav.PartyEdit, ("side", Side), ("partyId", row.Id));
                 break;
-            case "حذف":
-                await DeleteAsync(row);
+            case "غیرفعال":
+                await DeactivateAsync(row);
                 break;
             case "حذف کلی":
                 await RunAsync(async () =>
@@ -132,17 +132,14 @@ public sealed partial class PartyListViewModel : BaseViewModel, IQueryAttributab
         }
     }
 
-    private async Task DeleteAsync(PartyRow row)
+    private async Task DeactivateAsync(PartyRow row)
     {
-        var hasRecords = row.Item.InvoiceTotal != 0 || row.Item.PaymentTotal != 0;
-        var msg = hasRecords
-            ? $"«{row.Name}» سابقه مالی دارد و حذف نمی‌شود؛ فقط غیرفعال می‌شود (سوابق او حفظ می‌شود و از فهرست پنهان می‌گردد). ادامه می‌دهید؟"
-            : $"«{row.Name}» حذف شود؟";
-        if (!await Dialogs.ConfirmAsync("هشدار حذف", msg, hasRecords ? "غیرفعال کن" : "حذف کن")) return;
+        var msg = $"«{row.Name}» غیرفعال شود؟\nاز فهرست پنهان می‌شود ولی هیچ اطلاعاتی پاک نمی‌شود و هر زمان بخواهید می‌توانید دوباره فعالش کنید.\n(برای پاک کردن کامل از گزینه «حذف کلی» استفاده کنید.)";
+        if (!await Dialogs.ConfirmAsync("غیرفعال‌سازی", msg, "غیرفعال کن")) return;
         await RunAsync(async () =>
         {
-            var result = await _parties.RemoveAsync(row.Id, Side);
-            Toast.Show(result == RemoveResult.Deleted ? "حذف با موفقیت انجام شد." : "شخص غیرفعال شد.");
+            await _parties.DeactivateAsync(row.Id, Side);
+            Toast.Show("شخص غیرفعال شد.");
             await LoadAsync();
         });
     }

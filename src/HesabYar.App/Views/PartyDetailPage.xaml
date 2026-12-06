@@ -26,7 +26,7 @@
                                         FontSize="13" MinimumHeightRequest="38" Margin="0,0,8,6" />
                                 <Button Text="فعال‌سازی" Command="{Binding ReactivateCommand}" IsVisible="{Binding IsInactive}"
                                         Style="{StaticResource SecondaryButton}" FontSize="13" MinimumHeightRequest="38" Margin="0,0,8,6" />
-                                <Button Text="حذف" Command="{Binding DeletePartyCommand}" Style="{StaticResource DangerButton}"
+                                <Button Text="غیرفعال" Command="{Binding DeactivatePartyCommand}" IsVisible="{Binding IsActiveParty}" Style="{StaticResource DangerButton}"
                                         FontSize="13" MinimumHeightRequest="38" Margin="0,0,8,6" />
                                 <Button Text="حذف کلی" Command="{Binding PurgePartyCommand}" Style="{StaticResource DangerButton}"
                                         FontSize="13" MinimumHeightRequest="38" Margin="0,0,8,6" />

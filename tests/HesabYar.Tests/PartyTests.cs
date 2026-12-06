@@ -111,3 +111,20 @@ public class PartyTests
         Assert.Null(await e.Parties.FindSameNameWithoutRoleAsync("مشترک", PartySide.Sales));
     }
 }
+
+public class DeactivateTests
+{
+    [Fact]
+    public async Task Deactivate_hides_person_but_keeps_everything_even_without_records()
+    {
+        using var e = await TestEnv.CreateAsync();
+        var id = await e.AddParty("بدون سابقه", PartySide.Purchase);
+        await e.Parties.DeactivateAsync(id, PartySide.Purchase);
+        Assert.Empty(await e.Parties.GetListAsync(PartySide.Purchase));
+        Assert.Single(await e.Parties.GetListAsync(PartySide.Purchase, null, true));
+        Assert.Equal(1, await e.CountAsync("Parties"));          // not deleted
+
+        await e.Parties.ReactivateAsync(id, PartySide.Purchase);
+        Assert.Single(await e.Parties.GetListAsync(PartySide.Purchase));
+    }
+}

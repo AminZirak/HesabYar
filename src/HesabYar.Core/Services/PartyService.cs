@@ -239,6 +239,24 @@ public sealed class PartyService
         return result;
     }
 
+    /// <summary>
+    /// "Deactivate": hides the person from lists but keeps every record; can be undone with <see cref="ReactivateAsync"/>.
+    /// (Removing a person for good is a separate action: DocumentService.PurgePartyAsync.)
+    /// </summary>
+    public async Task DeactivateAsync(string partyId, PartySide side)
+    {
+        await _db.Connection.RunInTransactionAsync(c =>
+        {
+            var role = c.Query<PartyRole>("SELECT * FROM PartyRoles WHERE PartyId = ? AND Role = ? AND IsDeleted = 0",
+                partyId, (int)side.Role()).FirstOrDefault();
+            if (role == null) throw new UserException("این شخص در این بخش ثبت نشده است.");
+            if (!role.IsActive) return;
+            role.IsActive = false;
+            role.Touch();
+            c.Update(role);
+        });
+    }
+
     private static int CountDocs(SQLite.SQLiteConnection c, string partyId, DocKind kind) =>
         c.ExecuteScalar<int>($"SELECT COUNT(*) FROM {kind.TableName()} WHERE PartyId = ? AND IsDeleted = 0", partyId);
 

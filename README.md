@@ -65,6 +65,6 @@ dotnet publish src/HesabYar.App -f net9.0-android -c Release -p:AndroidPackageFo
 - مبالغ به‌صورت عدد صحیح (تومان) ذخیره می‌شوند؛ هیچ ممیز شناوری وجود ندارد.
 - تاریخ‌ها میلادی در دیتابیس و شمسی در UI؛ تبدیل فقط در `JalaliDateService`.
 - همه محاسبه‌های مانده در `BalanceCalculator` و `LedgerService` انجام می‌شود تا داشبورد، فهرست و گزارش‌ها یکسان باشند.
-- حذف نرم (`IsDeleted`)؛ شخصی که سابقه مالی دارد فقط غیرفعال می‌شود.
+- حذف نرم (`IsDeleted`)؛ «غیرفعال» فقط شخص را پنهان می‌کند و همه سوابق می‌ماند؛ «حذف کلی» شخص و همه اطلاعاتش را پاک می‌کند.
 - دیتابیس با `PRAGMA user_version` نسخه‌بندی می‌شود (`Migrator`).
 - فرمت بکاپ: zip شامل `database.db`، `attachments/` و `manifest.json` با هش SHA-256 برای اعتبارسنجی.
