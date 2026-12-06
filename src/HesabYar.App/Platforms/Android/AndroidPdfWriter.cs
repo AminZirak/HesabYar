@@ -135,7 +135,14 @@ public static class AndroidPdfWriter
         Make(new Java.Lang.String(text), paint, width);
 
     private static global::Android.Text.TextPaint NewPaint(global::Android.Graphics.Typeface face, float size, global::Android.Graphics.Color color) =>
-        new(global::Android.Graphics.PaintFlags.AntiAlias) { TextSize = size, Color = color, Typeface = face };
+        MakePaint(face, size, color);
+
+    private static global::Android.Text.TextPaint MakePaint(global::Android.Graphics.Typeface face, float size, global::Android.Graphics.Color color)
+    {
+        var paint = new global::Android.Text.TextPaint(global::Android.Graphics.PaintFlags.AntiAlias) { TextSize = size, Color = color };
+        paint.SetTypeface(face);
+        return paint;
+    }
 
     private static global::Android.Graphics.Typeface LoadFont(string asset, global::Android.Graphics.TypefaceStyle fallback)
     {

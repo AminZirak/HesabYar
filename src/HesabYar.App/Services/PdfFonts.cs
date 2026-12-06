@@ -9,14 +9,13 @@ public static class PdfFonts
 {
     private static bool _done;
 
+#if ANDROID
+    // Android draws PDFs with its own font loading (see AndroidPdfWriter); QuestPDF is not used there.
+    public static Task EnsureRegisteredAsync() => Task.CompletedTask;
+#else
     public static async Task EnsureRegisteredAsync()
     {
         if (_done) return;
-#if ANDROID
-        _done = true; // Android draws PDFs with its own font loading (see AndroidPdfWriter)
-        await Task.CompletedTask;
-        return;
-#endif
         foreach (var file in new[] { "Vazirmatn-Regular.ttf", "Vazirmatn-Bold.ttf" })
         {
             try
@@ -34,4 +33,5 @@ public static class PdfFonts
         }
         _done = true;
     }
+#endif
 }
