@@ -44,9 +44,11 @@ public sealed partial class PartyDetailViewModel : BaseViewModel, IQueryAttribut
     private readonly LedgerService _ledger;
     private readonly DocumentService _docs;
     private readonly JalaliDateService _dates;
+    private readonly BackupService _backup;
 
-    public PartyDetailViewModel(Database db, PartyService parties, LedgerService ledger, DocumentService docs, JalaliDateService dates) : base(db)
+    public PartyDetailViewModel(Database db, PartyService parties, LedgerService ledger, DocumentService docs, JalaliDateService dates, BackupService backup) : base(db)
     {
+        _backup = backup;
         _parties = parties;
         _ledger = ledger;
         _docs = docs;
@@ -215,6 +217,15 @@ public sealed partial class PartyDetailViewModel : BaseViewModel, IQueryAttribut
             Toast.Show(result == RemoveResult.Deleted ? "حذف با موفقیت انجام شد." : "شخص غیرفعال شد.");
             if (result == RemoveResult.Deleted) await Nav.BackAsync();
             else await LoadAsync();
+        });
+    }
+
+    [RelayCommand]
+    private async Task PurgeParty()
+    {
+        await RunAsync(async () =>
+        {
+            if (await PartyPurgeFlow.RunAsync(_docs, _backup, PartyId)) await Nav.BackAsync();
         });
     }
 

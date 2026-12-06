@@ -12,6 +12,11 @@ public static class PdfFonts
     public static async Task EnsureRegisteredAsync()
     {
         if (_done) return;
+#if ANDROID
+        _done = true; // Android draws PDFs with its own font loading (see AndroidPdfWriter)
+        await Task.CompletedTask;
+        return;
+#endif
         foreach (var file in new[] { "Vazirmatn-Regular.ttf", "Vazirmatn-Bold.ttf" })
         {
             try

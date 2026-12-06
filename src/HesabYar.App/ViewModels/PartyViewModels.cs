@@ -55,10 +55,14 @@ public sealed class PartyRow
 public sealed partial class PartyListViewModel : BaseViewModel, IQueryAttributable
 {
     private readonly PartyService _parties;
+    private readonly DocumentService _docs;
+    private readonly BackupService _backup;
 
-    public PartyListViewModel(Database db, PartyService parties) : base(db)
+    public PartyListViewModel(Database db, PartyService parties, DocumentService docs, BackupService backup) : base(db)
     {
         _parties = parties;
+        _docs = docs;
+        _backup = backup;
     }
 
     public PartySide Side { get; private set; } = PartySide.Purchase;
@@ -102,7 +106,7 @@ public sealed partial class PartyListViewModel : BaseViewModel, IQueryAttributab
     {
         if (row == null) return;
         var choice = await Dialogs.ActionSheetAsync(row.Name, "بستن", row.IsActive ? "حذف" : null,
-            row.IsActive ? new[] { "ویرایش" } : new[] { "ویرایش", "فعال‌سازی مجدد" });
+            row.IsActive ? new[] { "ویرایش", "حذف کلی" } : new[] { "ویرایش", "فعال‌سازی مجدد", "حذف کلی" });
         switch (choice)
         {
             case "ویرایش":
@@ -110,6 +114,12 @@ public sealed partial class PartyListViewModel : BaseViewModel, IQueryAttributab
                 break;
             case "حذف":
                 await DeleteAsync(row);
+                break;
+            case "حذف کلی":
+                await RunAsync(async () =>
+                {
+                    if (await PartyPurgeFlow.RunAsync(_docs, _backup, row.Id)) await LoadAsync();
+                });
                 break;
             case "فعال‌سازی مجدد":
                 await RunAsync(async () =>

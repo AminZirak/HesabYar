@@ -68,6 +68,8 @@ public static class MauiProgram
 
         // Text boxes are drawn inside our own outlined border (see InputStyle), so remove the platform's own frame.
 #if ANDROID
+        // QuestPDF does not support Android, so PDFs are written with Android's own PDF engine
+        HesabYar.Core.Services.ExportService.PdfWriterOverride = HesabYar.App.Platforms.Droid.AndroidPdfWriter.Write;
         EntryHandler.Mapper.AppendToMapping("NoChrome", (h, _) => h.PlatformView.Background = null);
         EditorHandler.Mapper.AppendToMapping("NoChrome", (h, _) => h.PlatformView.Background = null);
 #elif WINDOWS

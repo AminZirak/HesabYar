@@ -145,7 +145,8 @@ public sealed class BackupService
         }
     }
 
-    private async Task<string> CreateAutoBackupAsync(string reason)
+    /// <summary>Safety copy kept in the auto-backup folder (the newest few are retained).</summary>
+    public async Task<string> CreateAutoBackupAsync(string reason)
     {
         var path = Path.Combine(_paths.AutoBackupDirectory, $"{reason}-{DateTime.Now:yyyyMMdd-HHmmss}.zip");
         await CreateAsync(path);

@@ -14,6 +14,12 @@ public sealed class ExportService
     public static string[] PdfFontFamilies { get; set; } =
         { "Vazirmatn", "Tahoma", "Segoe UI", "Noto Naskh Arabic", "Noto Sans Arabic", "Arial", "Roboto" };
 
+    /// <summary>
+    /// A platform may supply its own PDF writer (Android does: QuestPDF has no Android support).
+    /// When set, <see cref="ExportPdf"/> uses it instead of QuestPDF.
+    /// </summary>
+    public static Action<ReportTable, string>? PdfWriterOverride { get; set; }
+
     // ================= Excel =================
 
     public void ExportExcel(ReportTable table, string path)
@@ -142,6 +148,12 @@ public sealed class ExportService
 
     public void ExportPdf(ReportTable table, string path)
     {
+        if (PdfWriterOverride != null)
+        {
+            PdfWriterOverride(table, path);
+            return;
+        }
+
         QuestPDF.Settings.License = LicenseType.Community;
         var fonts = PdfFontFamilies;
 

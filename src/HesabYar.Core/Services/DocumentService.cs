@@ -388,6 +388,106 @@ public sealed class DocumentService
         }
     }
 
+    // ---------- full delete of a person ----------
+
+    /// <summary>What <see cref="PurgePartyAsync"/> would remove.</summary>
+    public sealed class PurgePreview
+    {
+        public string PartyName { get; init; } = "";
+        public int InvoiceCount { get; init; }
+        public int PaymentCount { get; init; }
+        public int AttachmentCount { get; init; }
+        /// <summary>Linked receipt/payment documents that sit in OTHER people's accounts and are removed too.</summary>
+        public int LinkedOtherCount { get; init; }
+        public List<string> LinkedOtherNames { get; init; } = new();
+        public int TotalDocuments => InvoiceCount + PaymentCount + LinkedOtherCount;
+    }
+
+    private static readonly DocKind[] AllKinds =
+        { DocKind.PurchaseInvoice, DocKind.SalesInvoice, DocKind.Payment, DocKind.Receipt };
+
+    /// <summary>Every document to remove for a person: their own (all sections) plus the partners of linked ones.</summary>
+    private List<(DocKind Kind, FinancialDocument Doc, bool Own)> CollectPurge(SQLiteConnection c, string partyId)
+    {
+        var result = new List<(DocKind, FinancialDocument, bool)>();
+        var seen = new HashSet<string>();
+        foreach (var kind in AllKinds)
+        {
+            var own = c.Query(c.GetMapping(kind.EntityType()),
+                $"SELECT * FROM {kind.TableName()} WHERE PartyId = ? AND IsDeleted = 0", partyId).Cast<FinancialDocument>();
+            foreach (var d in own)
+                if (seen.Add(d.Id)) result.Add((kind, d, true));
+        }
+        foreach (var (kind, doc, _) in result.ToList())
+        {
+            if (doc.LinkId == null || kind is not (DocKind.Receipt or DocKind.Payment)) continue;
+            var otherKind = kind == DocKind.Receipt ? DocKind.Payment : DocKind.Receipt;
+            var partners = c.Query(c.GetMapping(otherKind.EntityType()),
+                $"SELECT * FROM {otherKind.TableName()} WHERE LinkId = ? AND IsDeleted = 0", doc.LinkId).Cast<FinancialDocument>();
+            foreach (var d in partners)
+                if (seen.Add(d.Id)) result.Add((otherKind, d, false));
+        }
+        return result;
+    }
+
+    public async Task<PurgePreview> GetPurgePreviewAsync(string partyId)
+    {
+        var party = await _db.Connection.FindAsync<Party>(partyId);
+        if (party == null || party.IsDeleted) throw new UserException("شخص پیدا نشد.");
+        PurgePreview? preview = null;
+        await _db.Connection.RunInTransactionAsync(c =>
+        {
+            var docs = CollectPurge(c, partyId);
+            var own = docs.Where(d => d.Own).ToList();
+            var others = docs.Where(d => !d.Own).ToList();
+            var atts = 0;
+            foreach (var (kind, doc, _) in docs)
+                atts += c.ExecuteScalar<int>(
+                    $"SELECT COUNT(*) FROM Attachments WHERE IsDeleted = 0 AND {kind.AttachmentColumn()} = ?", doc.Id);
+            var names = others.Select(o => o.Doc.PartyId).Distinct()
+                .Select(id => c.Find<Party>(id)?.Name ?? "").Where(n => n.Length > 0).ToList();
+            preview = new PurgePreview
+            {
+                PartyName = party.Name,
+                InvoiceCount = own.Count(d => d.Kind is DocKind.PurchaseInvoice or DocKind.SalesInvoice),
+                PaymentCount = own.Count(d => d.Kind is DocKind.Payment or DocKind.Receipt),
+                AttachmentCount = atts,
+                LinkedOtherCount = others.Count,
+                LinkedOtherNames = names
+            };
+        });
+        return preview!;
+    }
+
+    /// <summary>
+    /// Removes a person completely: every invoice, payment and receipt in all sections, their pictures,
+    /// the linked partner documents in other accounts, the person's roles and the person. Done in one transaction.
+    /// (Records are marked deleted like everywhere else so the deletion also merges correctly into other devices.)
+    /// </summary>
+    public async Task PurgePartyAsync(string partyId)
+    {
+        var files = new List<string>();
+        await _db.Connection.RunInTransactionAsync(c =>
+        {
+            var party = c.Find<Party>(partyId);
+            if (party == null || party.IsDeleted) throw new UserException("شخص پیدا نشد.");
+
+            foreach (var (kind, doc, _) in CollectPurge(c, partyId))
+                DeleteOne(c, kind, doc, files);
+
+            foreach (var role in c.Query<PartyRole>("SELECT * FROM PartyRoles WHERE PartyId = ? AND IsDeleted = 0", partyId))
+            {
+                role.IsDeleted = true;
+                role.Touch();
+                c.Update(role);
+            }
+            party.IsDeleted = true;
+            party.Touch();
+            c.Update(party);
+        });
+        foreach (var f in files) TryDelete(f);
+    }
+
     // ---------- delete ----------
 
     /// <summary>Deletes a document. A linked receipt/payment is deleted together with its partner.</summary>

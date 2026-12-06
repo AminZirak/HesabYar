@@ -216,3 +216,64 @@ public class LinkedPaymentTests
         Assert.True((await d.Docs.ListAsync(DocKind.Payment, w)).Single().IsMirror);
     }
 }
+
+public class PurgePartyTests
+{
+    [Fact]
+    public async Task Purge_removes_person_everywhere_including_pictures()
+    {
+        using var e = await TestEnv.CreateAsync();
+        var p = await e.AddParty("هر دو نقش", PartySide.Purchase);
+        await e.Parties.AddRoleAsync(p, PartySide.Sales);
+        var other = await e.AddParty("دیگری", PartySide.Purchase);
+        await e.AddDoc(DocKind.PurchaseInvoice, p, 100);
+        await e.AddDoc(DocKind.SalesInvoice, p, 200);
+        await e.AddDoc(DocKind.Payment, p, 10);
+        await e.Docs.SaveAsync(new DocumentInput
+        {
+            Kind = DocKind.Receipt, PartyId = p, Amount = 20, Date = new DateTime(2026, 3, 1),
+            NewFiles = new() { new NewAttachment { SourcePath = e.MakeImage() } }
+        });
+        await e.AddDoc(DocKind.PurchaseInvoice, other, 999);
+
+        var pre = await e.Docs.GetPurgePreviewAsync(p);
+        Assert.Equal(2, pre.InvoiceCount);
+        Assert.Equal(2, pre.PaymentCount);
+        Assert.Equal(1, pre.AttachmentCount);
+        Assert.Equal(0, pre.LinkedOtherCount);
+
+        await e.Docs.PurgePartyAsync(p);
+        Assert.Equal(0, e.AttachmentFileCount());
+        Assert.Equal(1, await e.CountAsync("PurchaseInvoices"));   // only the other person's
+        Assert.Equal(0, await e.CountAsync("SalesInvoices"));
+        Assert.Equal(0, await e.CountAsync("Payments"));
+        Assert.Equal(0, await e.CountAsync("Receipts"));
+        Assert.Equal(1, await e.CountAsync("Parties"));
+        Assert.Empty((await e.Parties.GetListAsync(PartySide.Purchase, null, true)).Where(x => x.Id == p));
+        Assert.Empty(await e.Parties.GetListAsync(PartySide.Sales, null, true));
+        await Assert.ThrowsAsync<UserException>(() => e.Docs.PurgePartyAsync(p));
+    }
+
+    [Fact]
+    public async Task Purging_a_customer_also_removes_the_mirror_payment_in_the_wholesaler_account()
+    {
+        using var e = await TestEnv.CreateAsync();
+        var c = await e.AddParty("مشتری", PartySide.Sales);
+        var w = await e.AddParty("عمده‌فروش", PartySide.Purchase);
+        await e.AddDoc(DocKind.PurchaseInvoice, w, 800);
+        await e.Docs.SaveAsync(new DocumentInput
+        {
+            Kind = DocKind.Receipt, PartyId = c, Amount = 300, Date = new DateTime(2026, 3, 1), LinkedPartyId = w
+        });
+        Assert.Equal(500, (await e.Ledger.GetPartyBalanceAsync(w, PartySide.Purchase)).Amount);
+
+        var pre = await e.Docs.GetPurgePreviewAsync(c);
+        Assert.Equal(1, pre.LinkedOtherCount);
+        Assert.Contains("عمده‌فروش", pre.LinkedOtherNames);
+
+        await e.Docs.PurgePartyAsync(c);
+        Assert.Equal(0, await e.CountAsync("Payments"));
+        Assert.Equal(800, (await e.Ledger.GetPartyBalanceAsync(w, PartySide.Purchase)).Amount);
+        Assert.Equal(1, await e.CountAsync("Parties"));
+    }
+}
