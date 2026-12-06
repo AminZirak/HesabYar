@@ -92,6 +92,7 @@ public sealed partial class ReportsViewModel : BaseViewModel, IQueryAttributable
             new(ReportType.DebtToWholesalers, "📤", "بدهی به عمده‌فروشان", "هر عمده‌فروش چقدر از ما طلب دارد"),
             new(ReportType.ReceivablesFromCustomers, "📥", "طلب از مشتریان", "هر مشتری چقدر به ما بدهکار است"),
             new(ReportType.AccountStatement, "📒", "گردش حساب یک شخص", "فاکتورها و پرداخت‌های یک عمده‌فروش یا مشتری"),
+            new(ReportType.Profit, "💰", "گزارش سود", "فروش منهای خرید و هزینه‌ها؛ به تفکیک ماه شمسی"),
             new(ReportType.LinkedPayments, "🔁", "واریز مشتریان به حساب عمده‌فروشان", "پرداخت‌هایی که مشتری مستقیم به عمده‌فروش واریز کرده؛ به تفکیک عمده‌فروش"),
             new(ReportType.CustomerList, "👥", "فهرست مشتریان", "نام، موبایل، تلفن و آدرس مشتریان (مناسب برای Excel)")
         };
@@ -178,7 +179,7 @@ public sealed partial class ReportsViewModel : BaseViewModel, IQueryAttributable
         foreach (var o in TypeOptions) o.IsSelected = o.Type == type;
         SelectedTypeTitle = TypeOptions[Math.Max(0, TypeIndex)].Title;
         IsStatement = type == ReportType.AccountStatement;
-        UsesDates = type is ReportType.PurchasesInRange or ReportType.SalesInRange or ReportType.AccountStatement or ReportType.LinkedPayments;
+        UsesDates = type is ReportType.PurchasesInRange or ReportType.SalesInRange or ReportType.AccountStatement or ReportType.LinkedPayments or ReportType.Profit;
     }
 
     private void ClearResult()

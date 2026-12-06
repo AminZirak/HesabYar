@@ -12,7 +12,8 @@ public enum ReportType
     ReceivablesFromCustomers = 4,
     AccountStatement = 5,
     CustomerList = 6,
-    LinkedPayments = 7
+    LinkedPayments = 7,
+    Profit = 8
 }
 
 public sealed class ReportRequest
@@ -98,6 +99,7 @@ public sealed class ReportService
         ReportType.AccountStatement => BuildStatementAsync(r),
         ReportType.CustomerList => BuildCustomerListAsync(),
         ReportType.LinkedPayments => BuildLinkedPaymentsAsync(r),
+        ReportType.Profit => BuildProfitAsync(r),
         _ => throw new ArgumentOutOfRangeException(nameof(r))
     };
 
@@ -203,6 +205,74 @@ public sealed class ReportService
 
         t.Summary.Add((side == PartySide.Purchase ? "تعداد عمده‌فروشان طلبکار" : "تعداد مشتریان بدهکار", TextTools.FormatInt(items.Count)));
         t.Summary.Add((side == PartySide.Purchase ? "مجموع بدهی ما" : "مجموع طلب ما", TextTools.FormatToman(items.Sum(i => i.Balance.Amount))));
+        return t;
+    }
+
+    // ---- 8: profit = sales invoices - purchase invoices - expenses, per Jalali month ----
+
+    private sealed class DateAmount
+    {
+        public DateTime Date { get; set; }
+        public long Amount { get; set; }
+    }
+
+    private async Task<List<DateAmount>> LoadDatedAmountsAsync(string table, ReportRequest r)
+    {
+        var sql = $"SELECT Date AS Date, Amount AS Amount FROM {table} WHERE IsDeleted = 0";
+        var args = new List<object>();
+        if (r.From.HasValue) { sql += " AND Date >= ?"; args.Add(r.From.Value.Date); }
+        if (r.To.HasValue) { sql += " AND Date <= ?"; args.Add(r.To.Value.Date); }
+        return await _db.Connection.QueryAsync<DateAmount>(sql, args.ToArray());
+    }
+
+    private async Task<ReportTable> BuildProfitAsync(ReportRequest r)
+    {
+        if (r.From.HasValue && r.To.HasValue && r.From.Value.Date > r.To.Value.Date)
+            throw new UserException("تاریخ شروع نباید بعد از تاریخ پایان باشد.");
+
+        var sales = await LoadDatedAmountsAsync("SalesInvoices", r);
+        var purchases = await LoadDatedAmountsAsync("PurchaseInvoices", r);
+        var expenses = await LoadDatedAmountsAsync("Expenses", r);
+
+        string Month(DateTime d) => _dates.ToJalaliAscii(d)[..7]; // "1405/03"
+        Dictionary<string, long> Sum(List<DateAmount> l) =>
+            l.GroupBy(x => Month(x.Date)).ToDictionary(g => g.Key, g => g.Sum(x => x.Amount));
+        var s = Sum(sales);
+        var p = Sum(purchases);
+        var e = Sum(expenses);
+        var months = s.Keys.Union(p.Keys).Union(e.Keys).OrderBy(k => k, StringComparer.Ordinal).ToList();
+
+        long Get(Dictionary<string, long> d, string k) => d.TryGetValue(k, out var v) ? v : 0;
+
+        var t = new ReportTable
+        {
+            Title = "گزارش سود",
+            Subtitle = Period(r.From, r.To) + " • سود = فروش − خرید − هزینه‌ها"
+        };
+        t.Columns.Add(new ReportColumn { Header = "ماه", Weight = 1.2 });
+        t.Columns.Add(new ReportColumn { Header = $"فروش ({AppTerms.Currency})", IsNumeric = true, Weight = 1.6 });
+        t.Columns.Add(new ReportColumn { Header = $"خرید ({AppTerms.Currency})", IsNumeric = true, Weight = 1.6 });
+        t.Columns.Add(new ReportColumn { Header = $"هزینه‌ها ({AppTerms.Currency})", IsNumeric = true, Weight = 1.6 });
+        t.Columns.Add(new ReportColumn { Header = $"سود / زیان ({AppTerms.Currency})", IsNumeric = true, Weight = 1.8 });
+
+        t.Rows = months.Select(m =>
+        {
+            long sv = Get(s, m), pv = Get(p, m), ev = Get(e, m), profit = sv - pv - ev;
+            return new ReportRow
+            {
+                Cells = new[] { TextTools.ToPersianDigits(m), Fa(sv), Fa(pv), Fa(ev), Fa(profit) },
+                Values = new object?[] { m, sv, pv, ev, profit }
+            };
+        }).ToList();
+
+        long st = sales.Sum(x => x.Amount), pt = purchases.Sum(x => x.Amount), et = expenses.Sum(x => x.Amount);
+        var total = st - pt - et;
+        t.Summary.Add(("مجموع فروش", TextTools.FormatToman(st)));
+        t.Summary.Add(("مجموع خرید", TextTools.FormatToman(pt)));
+        t.Summary.Add(("مجموع هزینه‌ها", TextTools.FormatToman(et)));
+        t.Summary.Add((total >= 0 ? "سود مجموعه" : "زیان مجموعه", TextTools.FormatToman(Math.Abs(total))));
+        if (st > 0)
+            t.Summary.Add(("درصد سود از فروش", TextTools.ToPersianDigits((total * 100.0 / st).ToString("0.#")) + "٪"));
         return t;
     }
 

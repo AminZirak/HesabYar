@@ -111,3 +111,44 @@ public class ReportTests
         Assert.Contains("<v>1234</v>", xml);
     }
 }
+
+public class ProfitReportTests
+{
+    [Fact]
+    public async Task Profit_report_groups_by_jalali_month_and_totals_match_the_dashboard()
+    {
+        using var e = await TestEnv.CreateAsync();
+        var c = await e.AddParty("c", PartySide.Sales);
+        var w = await e.AddParty("w", PartySide.Purchase);
+        var d1 = new DateTime(2026, 4, 10);   // Farvardin/Ordibehesht 1405
+        var d2 = new DateTime(2026, 6, 10);
+        await e.AddDoc(DocKind.SalesInvoice, c, 1000, d1);
+        await e.AddDoc(DocKind.SalesInvoice, c, 500, d2);
+        await e.AddDoc(DocKind.PurchaseInvoice, w, 400, d1);
+        await e.AddDoc(DocKind.Receipt, c, 9999, d1); // must not count
+        await e.Expenses.SaveAsync(new ExpenseInput { Title = "x", Amount = 100, Date = d2 });
+
+        var t = await e.Reports.BuildAsync(new ReportRequest { Type = ReportType.Profit });
+        Assert.Equal(2, t.Rows.Count);
+        Assert.Equal(600L, t.Rows[0].Values[4]);   // 1000 - 400
+        Assert.Equal(400L, t.Rows[1].Values[4]);   // 500 - 100
+        var o = await e.Ledger.GetOverviewAsync();
+        Assert.Contains(t.Summary, s => s.Label == "سود مجموعه" && s.Value == TextTools.FormatToman(o.Profit));
+        Assert.Equal(1000L, o.Profit);
+
+        var ranged = await e.Reports.BuildAsync(new ReportRequest { Type = ReportType.Profit, From = new DateTime(2026, 6, 1) });
+        Assert.Single(ranged.Rows);
+        Assert.Contains(ranged.Summary, s => s.Label == "سود مجموعه" && s.Value == TextTools.FormatToman(400));
+    }
+
+    [Fact]
+    public async Task Loss_is_labelled_and_empty_period_is_fine()
+    {
+        using var e = await TestEnv.CreateAsync();
+        var empty = await e.Reports.BuildAsync(new ReportRequest { Type = ReportType.Profit });
+        Assert.Empty(empty.Rows);
+        await e.Expenses.SaveAsync(new ExpenseInput { Title = "x", Amount = 70, Date = new DateTime(2026, 4, 1) });
+        var t = await e.Reports.BuildAsync(new ReportRequest { Type = ReportType.Profit });
+        Assert.Contains(t.Summary, s => s.Label == "زیان مجموعه");
+    }
+}
