@@ -118,7 +118,11 @@ public sealed partial class DashboardViewModel : BaseViewModel
     {
         await _settings.LoadAsync(); // also picks up settings that came with a restored backup
         ApplyTexts();
+#if WPF
+        WindowTitle.Set(AppName);
+#else
         if (Application.Current?.Windows.FirstOrDefault() is { } w) w.Title = AppName;
+#endif
 
         var purchase = await _ledger.GetSideSummaryAsync(PartySide.Purchase);
         var sales = await _ledger.GetSideSummaryAsync(PartySide.Sales);

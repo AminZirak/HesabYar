@@ -1,0 +1,14 @@
+<Application x:Class="HesabYar.Wpf.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Views/Styles.xaml" />
+                <ResourceDictionary Source="Views/Templates1.xaml" />
+                <ResourceDictionary Source="Views/Templates2.xaml" />
+                <ResourceDictionary Source="Views/Templates3.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

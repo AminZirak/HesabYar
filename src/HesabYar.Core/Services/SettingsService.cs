@@ -111,8 +111,10 @@ public sealed class SettingsService
     public async Task SaveAsync(IReadOnlyDictionary<string, string> values)
     {
         var clean = new Dictionary<string, string>();
-        foreach (var (key, raw) in values)
+        foreach (var pair in values)
         {
+            var key = pair.Key;
+            var raw = pair.Value;
             if (!Defaults.ContainsKey(key)) continue;
             var text = (raw ?? "").Trim();
             if (key == KThreshold)
@@ -131,8 +133,8 @@ public sealed class SettingsService
 
         await _db.Connection.RunInTransactionAsync(c =>
         {
-            foreach (var (key, value) in clean)
-                c.InsertOrReplace(new AppSetting { Key = key, Value = value });
+            foreach (var pair in clean)
+                c.InsertOrReplace(new AppSetting { Key = pair.Key, Value = pair.Value });
         });
         await LoadAsync();
         Changed?.Invoke();

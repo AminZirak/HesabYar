@@ -68,3 +68,18 @@ dotnet publish src/HesabYar.App -f net9.0-android -c Release -p:AndroidPackageFo
 - حذف نرم (`IsDeleted`)؛ «غیرفعال» فقط شخص را پنهان می‌کند و همه سوابق می‌ماند؛ «حذف کلی» شخص و همه اطلاعاتش را پاک می‌کند.
 - دیتابیس با `PRAGMA user_version` نسخه‌بندی می‌شود (`Migrator`).
 - فرمت بکاپ: zip شامل `database.db`، `attachments/` و `manifest.json` با هش SHA-256 برای اعتبارسنجی.
+
+## نسخه ویندوز ۷ (WPF) / Windows 7 edition
+
+`src/HesabYar.Wpf` is the same app for **Windows 7 SP1 and newer** (WPF on .NET Framework 4.8).
+It shares `HesabYar.Core` (database, services, reports, backup) and the very same view models as the
+MAUI app (they are linked, not copied), so both editions behave identically; only the screens are WPF.
+
+- Build: open `HesabYar.sln`, set **HesabYar.Wpf** as startup project, build (Release) and publish the
+  contents of `bin\Release\net48\` to the target PC (or wrap it with an installer such as Inno Setup).
+- Fonts: the Vazirmatn `.ttf` files in `src/HesabYar.App/Resources/Fonts` are embedded automatically.
+- Target PC needs: Windows 7 SP1, **.NET Framework 4.8**, and the *Visual C++ 2015-2022 Redistributable* (x86/x64)
+  for the SQLite native library. Windows 7 also needs the SHA-2 update (KB4474419) to install some of these.
+- Data lives in `%LocalAppData%\HesabYar`. Backup files are interchangeable with the Android / Windows 10 app.
+- PDF export uses QuestPDF's native engine; if it cannot run on a given Windows 7 PC the app shows a message
+  and Excel export (works everywhere) can be used instead.

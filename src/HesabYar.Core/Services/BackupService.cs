@@ -106,7 +106,7 @@ public sealed class BackupService
 
             var conn = _db.Connection;
             manifest.Counts["Parties"] = await conn.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM Parties WHERE IsDeleted = 0");
-            foreach (var kind in Enum.GetValues<DocKind>())
+            foreach (var kind in (DocKind[])Enum.GetValues(typeof(DocKind)))
                 manifest.Counts[kind.TableName()] = await conn.ExecuteScalarAsync<int>($"SELECT COUNT(*) FROM {kind.TableName()} WHERE IsDeleted = 0");
 
             manifest.Counts["Expenses"] = await conn.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM Expenses WHERE IsDeleted = 0");
@@ -197,7 +197,7 @@ public sealed class BackupService
                 throw new UserException("فایل انتخاب‌شده یک فایل پشتیبان این برنامه نیست.");
 
             BackupManifest manifest;
-            try { manifest = JsonSerializer.Deserialize<BackupManifest>(await File.ReadAllTextAsync(manifestPath)) ?? throw new JsonException(); }
+            try { manifest = JsonSerializer.Deserialize<BackupManifest>(File.ReadAllText(manifestPath)) ?? throw new JsonException(); }
             catch (JsonException ex) { throw new UserException("اطلاعات توصیفی فایل پشتیبان خراب است.", ex); }
 
             if (manifest.Format != BackupManifest.FormatName)
@@ -211,7 +211,7 @@ public sealed class BackupService
             foreach (var f in manifest.Attachments)
             {
                 var p = Path.Combine(dir, "attachments", f.FileName);
-                if (f.FileName.Contains('/') || f.FileName.Contains('\\') || !File.Exists(p))
+                if (f.FileName.Contains("/") || f.FileName.Contains("\\") || !File.Exists(p))
                     throw new UserException("فایل پشتیبان ناقص است (تصویری از آن موجود نیست).");
                 if (!string.Equals(await HashFileAsync(p), f.Sha256, StringComparison.OrdinalIgnoreCase))
                     throw new UserException("فایل پشتیبان آسیب دیده است (یکی از تصاویر خراب است).");
@@ -435,7 +435,12 @@ public sealed class BackupService
 
     private static async Task<string> HashFileAsync(string path)
     {
-        await using var fs = File.OpenRead(path);
-        return Convert.ToHexString(await SHA256.HashDataAsync(fs));
+        // portable (works on .NET Framework too); uppercase hex
+        return await Task.Run(() =>
+        {
+            using var fs = File.OpenRead(path);
+            using var sha = SHA256.Create();
+            return BitConverter.ToString(sha.ComputeHash(fs)).Replace("-", "");
+        });
     }
 }

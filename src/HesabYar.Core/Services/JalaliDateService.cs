@@ -55,7 +55,8 @@ public sealed class JalaliDateService
     {
         date = default;
         if (string.IsNullOrWhiteSpace(text)) return false;
-        var parts = TextTools.ToLatinDigits(text).Split(new[] { '/', '-', '.', '٫' }, StringSplitOptions.TrimEntries);
+        var parts = TextTools.ToLatinDigits(text).Split(new[] { '/', '-', '.', '٫' });
+        for (var i = 0; i < parts.Length; i++) parts[i] = parts[i].Trim();
         if (parts.Length != 3) return false;
         if (!int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var y)) return false;
         if (!int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var m)) return false;
