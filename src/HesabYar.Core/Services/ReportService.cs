@@ -13,7 +13,9 @@ public enum ReportType
     AccountStatement = 5,
     CustomerList = 6,
     LinkedPayments = 7,
-    Profit = 8
+    Profit = 8,
+    /// <summary>One day of purchases or sales (Side + From = the day).</summary>
+    Daily = 9
 }
 
 public sealed class ReportRequest
@@ -100,6 +102,7 @@ public sealed class ReportService
         ReportType.CustomerList => BuildCustomerListAsync(),
         ReportType.LinkedPayments => BuildLinkedPaymentsAsync(r),
         ReportType.Profit => BuildProfitAsync(r),
+        ReportType.Daily => BuildDailyAsync(r),
         _ => throw new ArgumentOutOfRangeException(nameof(r))
     };
 
@@ -112,6 +115,18 @@ public sealed class ReportService
     }
 
     private static string Fa(long n) => TextTools.FormatAmount(n);
+
+    // ---- daily report: purchases or sales of one chosen day ----
+
+    private async Task<ReportTable> BuildDailyAsync(ReportRequest r)
+    {
+        if (!r.From.HasValue) throw new UserException("تاریخ روز را وارد کنید.");
+        var day = r.From.Value.Date;
+        var t = await BuildInvoicesAsync(r.Side, new ReportRequest { Type = r.Type, Side = r.Side, From = day, To = day });
+        t.Title = r.Side == PartySide.Purchase ? "گزارش روزانه خرید" : "گزارش روزانه فروش";
+        t.Subtitle = "روز " + _dates.FormatLong(day) + " (" + _dates.Format(day) + ")";
+        return t;
+    }
 
     // ---- 1 & 2: purchases / sales within a period ----
 

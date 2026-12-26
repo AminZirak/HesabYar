@@ -54,7 +54,18 @@
                                 <controls:JalaliDateField Date="{Binding ToDate, Mode=TwoWay}" />
                             </VerticalStackLayout>
 
-                            <Button Text="{Binding SelectedTypeTitle, StringFormat='ساخت «{0}»'}" Command="{Binding GenerateCommand}" FontAttributes="Bold" Margin="0,6,0,0" />
+                            <!-- daily report: choose the day, then tap sales or purchase -->
+                            <VerticalStackLayout IsVisible="{Binding IsDaily}" Spacing="8">
+                                <Label Text="۲. روز مورد نظر را وارد کنید (پیش‌فرض: امروز)" Style="{StaticResource Caption}" />
+                                <controls:JalaliDateField Date="{Binding DayDate, Mode=TwoWay}" />
+                                <Label Text="۳. گزارش کدام بخش را می‌خواهید؟" Style="{StaticResource Caption}" Margin="0,6,0,0" />
+                                <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                                    <Button Text="فروش" Command="{Binding DailySalesCommand}" FontAttributes="Bold" MinimumHeightRequest="52" />
+                                    <Button Grid.Column="1" Text="خرید" Command="{Binding DailyPurchaseCommand}" FontAttributes="Bold" MinimumHeightRequest="52" />
+                                </Grid>
+                            </VerticalStackLayout>
+
+                            <Button Text="{Binding SelectedTypeTitle, StringFormat='ساخت «{0}»'}" Command="{Binding GenerateCommand}" IsVisible="{Binding ShowGenerate}" FontAttributes="Bold" Margin="0,6,0,0" />
                             <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" Color="{StaticResource Primary}" />
                         </VerticalStackLayout>
                     </Border>

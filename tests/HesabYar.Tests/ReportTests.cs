@@ -152,3 +152,47 @@ public class ProfitReportTests
         Assert.Contains(t.Summary, s => s.Label == "زیان مجموعه");
     }
 }
+
+public class DailyReportTests
+{
+    [Fact]
+    public async Task Daily_sales_shows_only_the_chosen_day()
+    {
+        using var e = await TestEnv.CreateAsync();
+        var p = await e.AddParty("x", PartySide.Sales);
+        await e.AddDoc(DocKind.SalesInvoice, p, 100, new DateTime(2026, 5, 1));
+        await e.AddDoc(DocKind.SalesInvoice, p, 200, new DateTime(2026, 5, 2));
+        await e.AddDoc(DocKind.SalesInvoice, p, 400, new DateTime(2026, 5, 2));
+        await e.AddDoc(DocKind.SalesInvoice, p, 800, new DateTime(2026, 5, 3));
+
+        var t = await e.Reports.BuildAsync(new ReportRequest { Type = ReportType.Daily, Side = PartySide.Sales, From = new DateTime(2026, 5, 2, 15, 30, 0) });
+        Assert.Equal(2, t.Rows.Count);
+        Assert.Contains("فروش", t.Title);
+        Assert.Contains("روزانه", t.Title);
+        Assert.Contains(t.Summary, s => s.Value == TextTools.FormatToman(600));
+    }
+
+    [Fact]
+    public async Task Daily_purchase_ignores_sales_and_empty_day_is_empty()
+    {
+        using var e = await TestEnv.CreateAsync();
+        var w = await e.AddParty("w", PartySide.Purchase);
+        var c = await e.AddParty("c", PartySide.Sales);
+        await e.AddDoc(DocKind.PurchaseInvoice, w, 100, new DateTime(2026, 5, 2));
+        await e.AddDoc(DocKind.SalesInvoice, c, 999, new DateTime(2026, 5, 2));
+
+        var t = await e.Reports.BuildAsync(new ReportRequest { Type = ReportType.Daily, Side = PartySide.Purchase, From = new DateTime(2026, 5, 2) });
+        Assert.Single(t.Rows);
+        Assert.Contains("خرید", t.Title);
+
+        var empty = await e.Reports.BuildAsync(new ReportRequest { Type = ReportType.Daily, Side = PartySide.Purchase, From = new DateTime(2026, 5, 9) });
+        Assert.Empty(empty.Rows);
+    }
+
+    [Fact]
+    public async Task Daily_without_a_day_is_rejected()
+    {
+        using var e = await TestEnv.CreateAsync();
+        await Assert.ThrowsAsync<UserException>(() => e.Reports.BuildAsync(new ReportRequest { Type = ReportType.Daily, Side = PartySide.Sales }));
+    }
+}

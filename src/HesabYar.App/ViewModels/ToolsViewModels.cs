@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using HesabYar.App.Services;
 using HesabYar.Core.Data;
+using HesabYar.Core.Infrastructure;
 using HesabYar.Core.Models;
 using HesabYar.Core.Services;
 
@@ -72,14 +73,17 @@ public sealed partial class ReportsViewModel : BaseViewModel, IQueryAttributable
     private readonly ExportService _export;
     private readonly PartyService _parties;
     private readonly FileService _files;
+    private readonly JalaliDateService _dates;
+    private PartySide? _dailySide;
 
     private ReportTable? _table;
     private bool _applying;
     private string? _pendingPartyId;
     private bool _autoGenerate;
 
-    public ReportsViewModel(Database db, ReportService reports, ExportService export, PartyService parties, FileService files) : base(db)
+    public ReportsViewModel(Database db, ReportService reports, ExportService export, PartyService parties, FileService files, JalaliDateService dates) : base(db)
     {
+        _dates = dates;
         _reports = reports;
         _export = export;
         _parties = parties;
@@ -90,6 +94,7 @@ public sealed partial class ReportsViewModel : BaseViewModel, IQueryAttributable
             new(ReportType.PurchasesInRange, "🛒", "گزارش خرید", "فاکتورهای خرید در یک بازه زمانی"),
             new(ReportType.SalesInRange, "🏷", "گزارش فروش", "فاکتورهای فروش در یک بازه زمانی"),
             new(ReportType.Profit, "💰", "گزارش سود", "فروش منهای خرید و هزینه‌ها؛ به تفکیک ماه شمسی"),
+            new(ReportType.Daily, "📅", "گزارش روزانه", "گزارش خرید یا فروش یک روز مشخص؛ بدون نیاز به وارد کردن بازه"),
             new(ReportType.DebtToWholesalers, "📤", "بدهی به عمده‌فروشان", "هر عمده‌فروش چقدر از ما طلب دارد"),
             new(ReportType.ReceivablesFromCustomers, "📥", "طلب از مشتریان", "هر مشتری چقدر به ما بدهکار است"),
             new(ReportType.AccountStatement, "📒", "گردش حساب یک شخص", "فاکتورها و پرداخت‌های یک عمده‌فروش یا مشتری"),
@@ -122,6 +127,34 @@ public sealed partial class ReportsViewModel : BaseViewModel, IQueryAttributable
     [ObservableProperty] private DateTime? _toDate;
 
     [ObservableProperty] private bool _usesDates = true;
+
+    // ---- daily report: pick a day, then tap "sales" or "purchase" ----
+    [ObservableProperty] private bool _isDaily;
+    [ObservableProperty] private bool _showGenerate = true;
+    [ObservableProperty] private DateTime? _dayDate;
+    [ObservableProperty] private bool _dailyIsSales;
+    [ObservableProperty] private bool _dailyIsPurchase;
+
+    partial void OnDayDateChanged(DateTime? value)
+    {
+        // the day changed after a report was made: make it again for the same side
+        if (_applying || !IsDaily || _dailySide == null || value == null) return;
+        _ = RunAsync(GenerateCoreAsync);
+    }
+
+    [RelayCommand]
+    private Task DailySales() => RunDailyAsync(PartySide.Sales);
+
+    [RelayCommand]
+    private Task DailyPurchase() => RunDailyAsync(PartySide.Purchase);
+
+    private Task RunDailyAsync(PartySide side)
+    {
+        _dailySide = side;
+        DailyIsSales = side == PartySide.Sales;
+        DailyIsPurchase = side == PartySide.Purchase;
+        return RunAsync(GenerateCoreAsync);
+    }
     [ObservableProperty] private bool _isStatement;
 
     [ObservableProperty] private bool _hasResult;
@@ -179,6 +212,16 @@ public sealed partial class ReportsViewModel : BaseViewModel, IQueryAttributable
         foreach (var o in TypeOptions) o.IsSelected = o.Type == type;
         SelectedTypeTitle = TypeOptions[Math.Max(0, TypeIndex)].Title;
         IsStatement = type == ReportType.AccountStatement;
+        IsDaily = type == ReportType.Daily;
+        ShowGenerate = !IsDaily;
+        if (IsDaily && DayDate == null)
+        {
+            var was = _applying;
+            _applying = true;
+            DayDate = _dates.Today;
+            _applying = was;
+        }
+        if (!IsDaily) { _dailySide = null; DailyIsSales = DailyIsPurchase = false; }
         UsesDates = type is ReportType.PurchasesInRange or ReportType.SalesInRange or ReportType.AccountStatement or ReportType.LinkedPayments or ReportType.Profit;
     }
 
@@ -218,6 +261,14 @@ public sealed partial class ReportsViewModel : BaseViewModel, IQueryAttributable
     private async Task GenerateCoreAsync()
     {
         var type = CurrentType;
+        if (type == ReportType.Daily)
+        {
+            if (_dailySide == null) return;
+            if (DayDate == null) throw new UserException("تاریخ روز را وارد کنید.");
+            _table = await _reports.BuildAsync(new ReportRequest { Type = ReportType.Daily, Side = _dailySide.Value, From = DayDate });
+            ShowTable();
+            return;
+        }
         var req = new ReportRequest
         {
             Type = type,

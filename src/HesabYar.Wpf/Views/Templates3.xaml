@@ -51,7 +51,19 @@
                         </StackPanel>
                     </UniformGrid>
 
-                    <Button Content="{Binding SelectedTypeTitle, StringFormat='ساخت گزارش: {0}'}" Command="{Binding GenerateCommand}" Margin="0,16,0,0" HorizontalAlignment="Left" />
+                    <!-- daily report: choose the day, then click sales or purchase -->
+                    <StackPanel Visibility="{Binding IsDaily, Converter={StaticResource BoolVis}}">
+                        <TextBlock Text="۲. روز مورد نظر را وارد کنید (پیش‌فرض: امروز)" Style="{StaticResource FieldLabel}" />
+                        <ctl:JalaliDateBox Date="{Binding DayDate, Mode=TwoWay}" />
+                        <TextBlock Text="۳. گزارش کدام بخش را می‌خواهید؟" Style="{StaticResource FieldLabel}" Margin="0,14,0,6" />
+                        <UniformGrid Columns="2" Margin="-4,0">
+                            <Button Content="فروش" Command="{Binding DailySalesCommand}" Margin="4" Padding="10,14" FontSize="16" />
+                            <Button Content="خرید" Command="{Binding DailyPurchaseCommand}" Margin="4" Padding="10,14" FontSize="16" />
+                        </UniformGrid>
+                    </StackPanel>
+
+                    <Button Content="{Binding SelectedTypeTitle, StringFormat='ساخت گزارش: {0}'}" Command="{Binding GenerateCommand}" Margin="0,16,0,0" HorizontalAlignment="Left"
+                            Visibility="{Binding ShowGenerate, Converter={StaticResource BoolVis}}" />
                 </StackPanel>
             </Border>
 
